@@ -1,0 +1,22 @@
+# Dependabot — sistema-reconhecimento-facial
+# Atualizações semanais de dependências, no máximo 5 PRs abertos por
+# ecossistema, para revisão manual antes do merge. O cooldown evita
+# PRs de versões recém-lançadas (menos ruído, menos regressão).
+
+version: 2
+updates:
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7

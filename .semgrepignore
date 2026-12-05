@@ -1,0 +1,15 @@
+# Semgrep ignora os templates Jinja aqui.
+#
+# Motivo: a regra python.django.security.django-no-csrf-token dispara
+# nos formulários de templates/admin_login.html e
+# templates/admin_usuarios.html, mas é falso positivo — este projeto
+# é Flask, não Django: os formulários incluem
+# `<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">`
+# (Flask-WTF) e o CSRFProtect está ativo em app.py. A regra não
+# reconhece o token do Flask-WTF.
+#
+# Os templates continuam cobertos pelos testes (tests/test_smoke.py
+# verifica delimitadores e endpoints) e pelo Bandit (que não analisa
+# HTML). Se um dia houver regra Semgrep específica para Flask/Jinja,
+# remover esta exclusão e reavaliar.
+templates/

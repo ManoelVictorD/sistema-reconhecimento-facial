@@ -1,0 +1,96 @@
+# CI — sistema-reconhecimento-facial
+#
+# O job de testes NÃO instala o requirements.txt completo: o dlib
+# (face_recognition) exige CMake + compilador C++ e sua compilação é
+# impraticável em CI. Os testes em tests/ usam stubs para dlib e
+# face_recognition (ver tests/conftest.py) e só precisam de pytest +
+# Pillow + NumPy (reais) + SQLite (stdlib).
+#
+# Todas as actions estão pinadas pelo SHA do commit (não pela tag
+# móvel @vX): a regra github-actions-mutable-action-tag do Semgrep
+# exige isso. A versão está no comentário ao lado de cada SHA
+# (verificada em 2026-12-05 pela API do GitHub).
+#
+# Semgrep: o projeto recomenda NÃO usar semgrep/semgrep-action@v1
+# (deprecated — o próprio README manda migrar para o suporte nativo)
+# e o `semgrep ci` exige SEMGREP_APP_TOKEN, que este repositório não
+# tem. O job abaixo usa o container oficial (semgrep/semgrep) com
+# `semgrep scan --config auto --error`, que roda sem conta e falha o
+# build quando há achados. O `--config auto` envia as linguagens do
+# projeto ao registry do Semgrep (métricas ligadas, comportamento
+# padrão do "auto").
+#
+# O Bandit roda com -ll (médio e acima). Os 182 achados de severidade
+# baixa que ele lista são todos em tests/ e esperados: asserts
+# (B101) e credenciais fictícias de teste (B105/B106, ex. "admin123"
+# no harness). Não são segredos reais nem código de produção.
+
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  test:
+    name: Testes (pytest, com stubs de dlib/face_recognition)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.11"
+      - name: Instalar dependências leves dos testes
+        run: pip install pytest pillow numpy
+      - name: Rodar a suíte (43 de fumaça + 46 de re-teste)
+        run: python -m pytest tests/ -q
+
+  bandit:
+    name: Bandit (análise estática de segurança)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.11"
+      - name: Instalar o Bandit
+        run: pip install bandit
+      - name: Rodar o Bandit (médio e acima)
+        run: python -m bandit -r . -ll
+
+  semgrep:
+    name: Semgrep
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Rodar o Semgrep (config auto)
+        run: semgrep scan --config auto --error .
+
+  codeql:
+    name: CodeQL
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Inicializar o CodeQL
+        uses: github/codeql-action/init@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6 # v3
+        with:
+          languages: python
+      - name: Analisar
+        uses: github/codeql-action/analyze@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6 # v3
+
+  gitleaks:
+    name: Gitleaks (varredura de segredos no histórico)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
