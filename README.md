@@ -1,35 +1,142 @@
 # Sistema de Reconhecimento Facial para Controle de Acesso
 
-## 📌 Visão Geral
-Sistema de autenticação biométrica desenvolvido em Python com:
-- Cadastro facial via upload de imagens
-- Reconhecimento em tempo real
-- Painel administrativo com logs de acesso
+Sistema de autenticação biométrica em Python: cadastro facial por upload de
+imagem, verificação por reconhecimento facial e painel administrativo com
+logs de acesso.
 
-## 🛠 Tecnologias
-- **Backend**: Python, Flask, SQLite
-- **Reconhecimento Facial**: Biblioteca `face_recognition` (dlib/OpenCV)
-- **Frontend**: HTML/CSS com Design System moderno
-- **Segurança**: JWT, CSRF Protection
+> **Aviso — dados biométricos:** vetores faciais são dados pessoais
+> sensíveis (LGPD, art. 11). Use este sistema apenas com base legal
+> adequada e consentimento, em ambiente controlado, e nunca exponha o
+> banco de dados ou o painel administrativo à internet sem HTTPS e
+> controles de acesso.
 
-## 🚀 Como Executar
+## Funcionalidades
+
+- Cadastro facial com validação de imagem (um único rosto, foto frontal)
+- Verificação biométrica por upload de imagem
+- Painel administrativo protegido por login (JWT + hash de senha)
+- Logs de acesso com paginação
+- Remoção de usuários cadastrados
+- Proteção CSRF em todos os formulários
+- Limpeza automática de uploads temporários
+
+## Tecnologias
+
+- **Backend:** Python, Flask, SQLite
+- **Reconhecimento Facial:** face_recognition (Dlib)
+- **Processamento de Imagem:** Pillow, NumPy
+- **Autenticação:** PyJWT, Werkzeug (hash de senha)
+- **Segurança:** Flask-WTF (CSRF), Python-Decouple (configuração por ambiente)
+- **Frontend:** HTML, CSS, JavaScript
+
+## Arquitetura
+
+```
+sistema-reconhecimento-facial/
+├── app.py             # Ponto de entrada: cria o app Flask e registra as rotas
+├── models.py          # Persistência SQLite (usuários e logs de acesso)
+├── routes.py          # Rotas: cadastro, acesso, login admin, painel e logs
+├── utils.py           # Logs, validação e processamento de imagem
+├── requirements.txt   # Dependências com versões fixas
+├── .env.example       # Modelo das variáveis de ambiente
+├── templates/         # Páginas HTML (Jinja2)
+└── static/
+    ├── css/style.css  # Design system
+    └── js/script.js   # Interações do frontend
+```
+
+Fluxo:
+
+1. **Cadastro** (`/cadastro`): o usuário envia nome e foto; o sistema valida
+   a imagem, extrai o vetor facial (128 dimensões) e o salva como JSON no
+   SQLite. A foto é descartada após o processamento.
+2. **Acesso** (`/acesso`): o visitante envia uma foto; o vetor é comparado
+   com os cadastrados (tolerância 0,6) e, em caso de correspondência, uma
+   sessão é criada e o painel do usuário é exibido.
+3. **Administração** (`/admin_login`): login com usuário e senha (hash
+   verificado com Werkzeug); emite um token JWT de 30 minutos para acessar
+   `/listar_usuarios`, `/remover_usuario` e `/visualizar_logs`.
+
+## Como Executar
 
 ### Pré-requisitos
-- Python 3.8+
-- Git instalado
 
-### Passo a Passo
+- Python 3.10+
+- Git
+- CMake e compilador C++ (exigidos pelo Dlib, no Windows e no Linux)
+
+### Passo a passo
+
 ```bash
 # 1. Clone o repositório
 git clone https://github.com/ManoelVictorD/sistema-reconhecimento-facial.git
 cd sistema-reconhecimento-facial
 
-# 2. Crie e ative o ambiente virtual (Windows)
+# 2. Crie e ative o ambiente virtual
 python -m venv .venv
+# Windows:
 .venv\Scripts\activate
+# Linux/macOS:
+source .venv/bin/activate
 
 # 3. Instale as dependências
 pip install -r requirements.txt
 
-# 4. Execute o sistema
+# 4. Configure as variáveis de ambiente
+copy .env.example .env   # no Windows
+# cp .env.example .env   # no Linux/macOS
+
+# Edite o .env e defina SECRET_KEY, JWT_SECRET_KEY e ADMIN_PASSWORD_HASH.
+# Gere o hash da senha do admin com:
+python -c "from werkzeug.security import generate_password_hash; print(generate_password_hash('sua-senha-forte'))"
+
+# 5. Execute o sistema
 python app.py
+```
+
+Acesse http://127.0.0.1:5001 — a página inicial é a verificação biométrica
+(`/acesso`); o cadastro está em `/cadastro` e o painel em `/admin_login`.
+
+## Variáveis de Ambiente
+
+| Variável | Obrigatória | Descrição |
+| --- | --- | --- |
+| `SECRET_KEY` | Recomendada* | Chave da sessão Flask (gere com `secrets.token_hex(32)`) |
+| `JWT_SECRET_KEY` | Recomendada* | Chave de assinatura dos tokens JWT do admin |
+| `ADMIN_USERNAME` | Não (padrão: `admin`) | Usuário do login administrativo |
+| `ADMIN_PASSWORD_HASH` | Sim | Hash Werkzeug da senha do admin — sem ele, o login admin fica desabilitado |
+| `FLASK_DEBUG` | Não (padrão: `False`) | Ativa o modo debug — nunca em produção |
+| `SESSION_COOKIE_SECURE` | Não (padrão: `False`) | Defina `True` quando servir por HTTPS |
+| `TRUSTED_PROXIES` | Não (padrão: `0`) | Nº de proxies reversos confiáveis na cadeia — só atrás de proxy confiável (ver Segurança) |
+
+\* Sem `SECRET_KEY`/`JWT_SECRET_KEY` definidas, a aplicação gera chaves
+efêmeras a cada inicialização: as sessões e os tokens JWT são invalidados
+a cada restart. Defina ambas no `.env` para qualquer uso além de testes
+locais. (Tornar as chaves obrigatórias — fail-closed quando
+`FLASK_DEBUG=False` — é uma decisão pendente do responsável pelo projeto.)
+
+## Segurança
+
+- Segredos (`SECRET_KEY`, `JWT_SECRET_KEY`) e a senha do admin vivem apenas
+  em variáveis de ambiente; nenhum segredo está no código.
+- A senha do administrador é verificada por hash (Werkzeug) — nunca em texto claro.
+- Login administrativo com bloqueio temporário após 5 tentativas inválidas
+  **por IP, em memória**: o contador zera a cada reinício e não funciona
+  com múltiplos workers. Atrás de um proxy reverso confiável, configure
+  `TRUSTED_PROXIES` com o nº de proxies na cadeia para que o
+  `request.remote_addr` seja o IP real do cliente (sem isso, o bloqueio
+  passa a ser global); para produção, migre para Flask-Limiter com
+  backend persistente.
+- Uploads aceitam apenas JPG/PNG, com validação do conteúdo da imagem,
+  limite de 50 megapixels (proteção contra bomba de descompressão),
+  nome de arquivo gerado (UUID) e exclusão após o processamento — inclusive
+  quando a imagem é inválida (a foto nunca permanece em `fotos/`).
+- Vetores faciais salvos como JSON (sem `eval`).
+- CSRF ativo em todos os formulários; cookies de sessão com `HttpOnly` e
+  `SameSite=Lax`.
+- Redirecionamento após o login restrito a URLs internas (proteção contra
+  open redirect).
+
+## Licença
+
+MIT — veja [LICENSE](LICENSE).

@@ -1,191 +1,413 @@
-from flask import Flask, render_template, request, redirect, url_for, session, flash, make_response
-from werkzeug.utils import secure_filename
+"""Rotas da aplicação: cadastro, acesso biométrico e painel administrativo."""
+
+import hmac
+import json
 import os
+import secrets
+import time
+from datetime import datetime, timedelta, timezone
+from functools import wraps
+
 import face_recognition
-import numpy as np
-import asyncio
-from PIL import Image
 import jwt
-from datetime import datetime
-from .utils import registrar_log, resize_image
+import numpy as np
+from decouple import config
+from flask import (
+    current_app,
+    flash,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
+from werkzeug.security import check_password_hash, generate_password_hash
+
+from models import get_db_connection
+from utils import (
+    arquivo_permitido,
+    nome_arquivo_seguro,
+    registrar_log,
+    resize_image,
+    validar_imagem,
+)
+
+# ---------------------------------------------------------------------------
+# Constantes de segurança
+# ---------------------------------------------------------------------------
+TOLERANCIA_RECONHECIMENTO = 0.6  # limiar do face_recognition.compare_faces
+SESSAO_ADMIN_SEGUNDOS = 1800  # 30 minutos
+MAX_TENTATIVAS_LOGIN = 5
+BLOQUEIO_LOGIN_SEGUNDOS = 300  # 5 minutos
+
+# Tentativas de login por IP (memória do processo). Atrás de um proxy
+# reverso, configure TRUSTED_PROXIES (ver app.py) para que o
+# ``request.remote_addr`` seja o IP real do cliente; sem isso, o bloqueio
+# passa a ser global (um atacante pode travar o login de todos). O
+# contador é zerado a cada reinício e não funciona com múltiplos workers:
+# para produção, migre para Flask-Limiter com backend persistente.
+_tentativas_login: dict = {}
+
+# Hash dummy (de senha aleatória, gerada a cada inicialização) usado quando
+# o usuário informado está errado: o hash é sempre verificado, para que o
+# tempo de resposta não revele se o usuário existe (F8).
+_HASH_DUMMY = generate_password_hash(secrets.token_hex(16))
+
+
+def _redirecionamento_interno_seguro(proximo: str) -> bool:
+    """Aceita apenas caminhos relativos no mesmo host.
+
+    Rejeita ``//evil.com``, ``///evil.com``, ``/\\evil.com`` e
+    ``/\\/evil.com``: os navegadores normalizam ``///`` e ``\\`` como
+    ``//``, o que transformaria o caminho em URL externa — e o
+    ``urlparse(...).netloc`` vazio não detecta esses casos. Rejeita
+    também ``%2F``/``%5C`` (barra e barra invertida codificadas):
+    ``/%2Fevil.com`` pode ser decodificado para ``//evil.com`` por
+    algum proxy no caminho até o navegador.
+    """
+    if not proximo.startswith("/") or proximo.startswith("//"):
+        return False
+    if "\\" in proximo:
+        return False
+    normalizado = proximo.lower()
+    if "%2f" in normalizado or "%5c" in normalizado:
+        return False
+    return True
+
+
+def login_required(f):
+    """Exige um token JWT de administrador válido na sessão."""
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        token = session.get("jwt_token")
+        if not token:
+            flash("Acesso não autorizado. Faça login como administrador.", "error")
+            return redirect(url_for("admin_login", next=request.path))
+        try:
+            payload = jwt.decode(
+                token,
+                current_app.config["JWT_SECRET_KEY"],
+                algorithms=["HS256"],
+            )
+            if payload.get("user") != "admin":
+                raise jwt.InvalidTokenError("Token sem perfil de administrador")
+        except jwt.PyJWTError:
+            session.pop("jwt_token", None)
+            session.pop("is_admin", None)
+            flash("Sessão inválida ou expirada. Faça login novamente.", "error")
+            return redirect(url_for("admin_login"))
+        return f(*args, **kwargs)
+    return decorated_function
+
+
+def _login_bloqueado(ip: str) -> bool:
+    registro = _tentativas_login.get(ip)
+    if not registro:
+        return False
+    if registro["falhas"] >= MAX_TENTATIVAS_LOGIN:
+        if time.time() < registro["bloqueado_ate"]:
+            return True
+        _tentativas_login.pop(ip, None)  # bloqueio expirou
+    return False
+
+
+def _registrar_falha_login(ip: str) -> None:
+    registro = _tentativas_login.setdefault(ip, {"falhas": 0, "bloqueado_ate": 0})
+    registro["falhas"] += 1
+    if registro["falhas"] >= MAX_TENTATIVAS_LOGIN:
+        registro["bloqueado_ate"] = time.time() + BLOQUEIO_LOGIN_SEGUNDOS
+
+
+def _salvar_upload_temporario(foto, pasta_upload: str) -> str:
+    """Valida e salva o upload em arquivo temporário com nome único.
+
+    Retorna o caminho completo do arquivo salvo.
+    Levanta ``ValueError`` com mensagem amigável em caso de problema.
+    """
+    if not foto or not foto.filename:
+        raise ValueError("Nenhuma foto selecionada.")
+    if not arquivo_permitido(foto.filename):
+        raise ValueError("Formato não permitido. Envie uma imagem JPG ou PNG.")
+    os.makedirs(pasta_upload, exist_ok=True)
+    caminho = os.path.join(pasta_upload, nome_arquivo_seguro(foto.filename))
+    try:
+        foto.save(caminho)
+        validar_imagem(caminho)
+    except Exception:
+        # A foto é dado biométrico: se a validação falhar, o arquivo não
+        # pode permanecer em disco — o chamador não conheceria o caminho
+        # para removê-lo no ``finally`` (``caminho_foto`` ficaria ``None``).
+        _remover_arquivo(caminho)
+        raise
+    return caminho
+
+
+def _preparar_imagem(caminho_foto: str) -> None:
+    """Redimensiona a imagem temporária para acelerar o processamento."""
+    imagem_redimensionada = resize_image(caminho_foto)
+    imagem_redimensionada.save(caminho_foto)
+
+
+def _extrair_encoding(caminho_foto: str) -> list:
+    """Detecta o rosto da imagem e retorna o encoding (lista de 128 floats).
+
+    Levanta ``ValueError`` quando nenhum rosto ou mais de um rosto é detectado.
+    """
+    imagem = face_recognition.load_image_file(caminho_foto)
+    rostos = face_recognition.face_encodings(imagem)
+    if len(rostos) == 0:
+        raise ValueError("Nenhum rosto detectado. Envie uma foto frontal clara.")
+    if len(rostos) > 1:
+        raise ValueError("Múltiplos rostos detectados. Envie uma foto com apenas uma pessoa.")
+    return rostos[0].tolist()
+
+
+def _remover_arquivo(caminho) -> None:
+    if caminho and os.path.exists(caminho):
+        try:
+            os.remove(caminho)
+        except OSError:
+            current_app.logger.warning("Não foi possível remover %s", caminho)
+
 
 def register_routes(app):
-    @app.route('/')
+    @app.route("/")
     def index():
-        return redirect(url_for('acesso'))
+        return redirect(url_for("acesso"))
 
-    @app.route('/cadastro', methods=['GET', 'POST'])
+    @app.route("/cadastro", methods=["GET", "POST"])
     def cadastro():
-        if request.method == 'POST':
-            if 'nome' not in request.form or 'foto' not in request.files:
-                flash('Formulário inválido', 'error')
-                return redirect(url_for('cadastro'))
-
-            nome = request.form['nome']
-            foto = request.files['foto']
-
-            if not nome or len(nome.strip()) < 3:
-                flash('Nome inválido', 'error')
-                return redirect(url_for('cadastro'))
-
-            if foto.filename == '':
-                flash('Nenhuma foto selecionada', 'error')
-                return redirect(url_for('cadastro'))
-
+        if request.method == "POST":
+            nome = (request.form.get("nome") or "").strip()
+            foto = request.files.get("foto")
+            caminho_foto = None
             try:
-                os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
-                filename = secure_filename(foto.filename)
-                caminho_foto = os.path.join(app.config['UPLOAD_FOLDER'], filename)
-                foto.save(caminho_foto)
-                print(f"📁 Arquivo salvo temporariamente em: {caminho_foto}")
-
-                resized_image = resize_image(caminho_foto, (300, 300))
-                resized_image.save(caminho_foto)
-
-                start_time = time.time()
-                imagem = face_recognition.load_image_file(caminho_foto)
-                rostos = face_recognition.face_encodings(imagem)
-                processing_time = time.time() - start_time
-                
-                print(f"⏱️ Tempo de processamento: {processing_time:.2f} segundos")
-                print(f"🔍 Rostos detectados: {len(rostos)}")
-
-                if len(rostos) == 0:
-                    os.remove(caminho_foto)
-                    flash('Nenhum rosto detectado. Envie uma foto frontal clara.', 'error')
-                    return redirect(url_for('cadastro'))
-                
-                if len(rostos) > 1:
-                    os.remove(caminho_foto)
-                    flash('Múltiplos rostos detectados. Envie uma foto com apenas uma pessoa.', 'error')
-                    return redirect(url_for('cadastro'))
-
-                encoding_rosto = rostos[0].tolist()
+                if not nome or len(nome) < 3:
+                    flash(
+                        "Nome inválido. Informe o nome completo (mínimo de 3 caracteres).",
+                        "error",
+                    )
+                    return redirect(url_for("cadastro"))
+                caminho_foto = _salvar_upload_temporario(foto, app.config["UPLOAD_FOLDER"])
+                _preparar_imagem(caminho_foto)
+                inicio = time.time()
+                encoding_rosto = _extrair_encoding(caminho_foto)
+                tempo = time.time() - inicio
+                current_app.logger.info("Cadastro: rosto processado em %.2fs", tempo)
                 with get_db_connection() as conn:
-                    cursor = conn.cursor()
-                    cursor.execute('INSERT INTO usuarios (nome, encoding_rosto) VALUES (?, ?)', (nome, str(encoding_rosto)))
+                    conn.execute(
+                        "INSERT INTO usuarios (nome, encoding_rosto) VALUES (?, ?)",
+                        (nome, json.dumps(encoding_rosto)),
+                    )
                     conn.commit()
+                flash(f'Usuário "{nome}" cadastrado com sucesso!', "success")
+                registrar_log("CADASTRO", "SUCESSO", f"Usuário {nome} cadastrado")
+            except ValueError as exc:
+                flash(str(exc), "error")
+                registrar_log("CADASTRO", "FALHA", str(exc))
+            except Exception:  # noqa: BLE001 - erro genérico vira mensagem amigável
+                current_app.logger.exception("Erro no cadastro")
+                flash("Erro durante o processamento. Tente novamente.", "error")
+                registrar_log("CADASTRO", "FALHA", "Erro interno no processamento")
+            finally:
+                _remover_arquivo(caminho_foto)
+            return redirect(url_for("cadastro"))
+        return render_template("cadastro.html")
 
-                os.remove(caminho_foto)
-                flash(f'Usuário "{nome}" cadastrado com sucesso!', 'success')
-                registrar_log('CADASTRO', 'SUCESSO', f'Usuário {nome} cadastrado')
-                return redirect(url_for('cadastro'))
-
-            except Exception as e:
-                print(f"🔥 ERRO CRÍTICO: {str(e)}")
-                if 'caminho_foto' in locals() and os.path.exists(caminho_foto):
-                    os.remove(caminho_foto)
-                flash('Erro durante o processamento. Tente novamente.', 'error')
-                registrar_log('CADASTRO', 'FALHA', str(e))
-                return redirect(url_for('cadastro'))
-
-        return render_template('cadastro.html')
-
-    @app.route('/acesso', methods=['GET', 'POST'])
+    @app.route("/acesso", methods=["GET", "POST"])
     def acesso():
-        if request.method == 'POST':
-            if 'foto' not in request.files:
-                flash('Nenhuma foto enviada', 'error')
-                return redirect(url_for('acesso'))
-            foto = request.files['foto']
-            if foto.filename == '':
-                flash('Nenhuma foto selecionada', 'error')
-                return redirect(url_for('acesso'))
-
+        if request.method == "POST":
+            foto = request.files.get("foto")
+            caminho_foto = None
             try:
-                os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
-                filename = secure_filename(foto.filename)
-                caminho_foto = os.path.join(app.config['UPLOAD_FOLDER'], filename)
-                foto.save(caminho_foto)
-                resized_image = resize_image(caminho_foto, (300, 300))
-                resized_image.save(caminho_foto)
-
+                caminho_foto = _salvar_upload_temporario(foto, app.config["UPLOAD_FOLDER"])
+                _preparar_imagem(caminho_foto)
                 imagem = face_recognition.load_image_file(caminho_foto)
-                encoding = face_recognition.face_encodings(imagem)[0]
+                encodings = face_recognition.face_encodings(imagem)
+                if len(encodings) == 0:
+                    raise ValueError("Nenhum rosto detectado. Envie uma foto frontal clara.")
+                if len(encodings) > 1:
+                    raise ValueError(
+                        "Múltiplos rostos detectados. Envie uma foto com apenas uma pessoa."
+                    )
+                encoding = encodings[0]
                 with get_db_connection() as conn:
-                    cursor = conn.cursor()
-                    cursor.execute('SELECT id, nome, encoding_rosto FROM usuarios')
-                    for row in cursor.fetchall():
-                        db_encoding = np.array(eval(row[2]))
-                        if face_recognition.compare_faces([db_encoding], encoding)[0]:
-                            session['user_id'] = row[0]
-                            registrar_log('AUTH', 'SUCESSO', f'Usuário {row[1]} autenticado')
-                            return redirect(url_for('dashboard'))
-                flash('Rosto não reconhecido', 'error')
-                registrar_log('AUTH', 'FALHA', 'Rosto não encontrado')
-                os.remove(caminho_foto)
-                return redirect(url_for('acesso'))
-            except Exception as e:
-                print(f"🔥 ERRO CRÍTICO: {str(e)}")
-                if 'caminho_foto' in locals() and os.path.exists(caminho_foto):
-                    os.remove(caminho_foto)
-                flash('Erro durante o processamento. Tente novamente.', 'error')
-                registrar_log('AUTH', 'FALHA', str(e))
-                return redirect(url_for('acesso'))
+                    usuarios = conn.execute(
+                        "SELECT id, nome, encoding_rosto FROM usuarios"
+                    ).fetchall()
+                for usuario in usuarios:
+                    encoding_banco = np.array(json.loads(usuario["encoding_rosto"]))
+                    if face_recognition.compare_faces(
+                        [encoding_banco], encoding, tolerance=TOLERANCIA_RECONHECIMENTO
+                    )[0]:
+                        # Um token admin pré-existente não sobrevive a um
+                        # acesso biométrico de usuário comum (F7).
+                        session.pop("jwt_token", None)
+                        session.pop("is_admin", None)
+                        session.permanent = True
+                        session["user_id"] = usuario["id"]
+                        session["user_nome"] = usuario["nome"]
+                        registrar_log(
+                            "AUTH",
+                            "SUCESSO",
+                            f'Usuário {usuario["nome"]} autenticado',
+                            usuario_id=usuario["id"],
+                            nome_usuario=usuario["nome"],
+                        )
+                        return redirect(url_for("dashboard"))
+                flash("Rosto não reconhecido.", "error")
+                registrar_log("AUTH", "FALHA", "Rosto não encontrado")
+            except ValueError as exc:
+                flash(str(exc), "error")
+                registrar_log("AUTH", "FALHA", str(exc))
+            except Exception:  # noqa: BLE001 - erro genérico vira mensagem amigável
+                current_app.logger.exception("Erro no acesso biométrico")
+                flash("Erro durante o processamento. Tente novamente.", "error")
+                registrar_log("AUTH", "FALHA", "Erro interno no processamento")
+            finally:
+                _remover_arquivo(caminho_foto)
+            return redirect(url_for("acesso"))
+        return render_template("acesso.html")
 
-        return render_template('acesso.html')
-
-    @app.route('/admin_login', methods=['GET', 'POST'])
+    @app.route("/admin_login", methods=["GET", "POST"])
     def admin_login():
-        if request.method == 'POST':
-            username = request.form['username']
-            password = request.form['password']
-            if username == config('ADMIN_USERNAME', default='admin') and password == config('ADMIN_PASSWORD', default='***REMOVED***'):
-                token = jwt.encode({'user': 'admin', 'exp': datetime.utcnow().timestamp() + 1800}, app.config['JWT_SECRET_KEY'], algorithm='HS256')
-                session['jwt_token'] = token
-                session['is_admin'] = True
-                flash('Login bem-sucedido!', 'success')
-                registrar_log('ACESSO', 'SUCESSO', 'Admin logado')
-                next_url = request.args.get('next')
-                return redirect(next_url or url_for('listar_usuarios'))
-            flash('Credenciais inválidas', 'error')
-            registrar_log('ACESSO', 'FALHA', 'Credenciais inválidas')
-        return render_template('admin_login.html')
+        if request.method == "POST":
+            ip = request.remote_addr or "desconhecido"
+            username = (request.form.get("username") or "").strip()
+            password = request.form.get("password") or ""
+            hash_senha = config("ADMIN_PASSWORD_HASH", default=None)
+            if not hash_senha:
+                # ``not`` cobre ``None`` E string vazia: o ``.env.example``
+                # enviado traz ``ADMIN_PASSWORD_HASH=`` vazio, e um hash
+                # vazio nunca deve chegar ao ``check_password_hash`` (F4).
+                current_app.logger.error("ADMIN_PASSWORD_HASH não configurado")
+                registrar_log("ACESSO", "FALHA", "Login admin não configurado")
+                flash(
+                    "Login administrativo não configurado. Contate o responsável.",
+                    "error",
+                )
+                return render_template("admin_login.html")
+            if _login_bloqueado(ip):
+                flash(
+                    "Muitas tentativas inválidas. Aguarde 5 minutos e tente novamente.",
+                    "error",
+                )
+                registrar_log("ACESSO", "FALHA", f"Login bloqueado por tentativas (IP {ip})")
+                return render_template("admin_login.html")
+            usuario_esperado = config("ADMIN_USERNAME", default="admin")
+            # Comparação em tempo constante + hash sempre verificado (com
+            # um hash dummy quando o usuário está errado) para não vazar,
+            # pelo tempo de resposta, se o usuário existe (F8).
+            usuario_correto = hmac.compare_digest(
+                username.encode("utf-8"), usuario_esperado.encode("utf-8")
+            )
+            hash_para_verificar = hash_senha if usuario_correto else _HASH_DUMMY
+            senha_correta = check_password_hash(hash_para_verificar, password)
+            if usuario_correto and senha_correta:
+                _tentativas_login.pop(ip, None)
+                agora = datetime.now(timezone.utc)
+                token = jwt.encode(
+                    {
+                        "user": "admin",
+                        "iat": agora,
+                        "exp": agora + timedelta(seconds=SESSAO_ADMIN_SEGUNDOS),
+                    },
+                    current_app.config["JWT_SECRET_KEY"],
+                    algorithm="HS256",
+                )
+                # Rotaciona a sessão: nada da sessão anterior (ex.: sessão
+                # de usuário comum) sobrevive ao login admin (F7).
+                session.clear()
+                session.permanent = True
+                session["jwt_token"] = token
+                session["is_admin"] = True
+                flash("Login bem-sucedido!", "success")
+                registrar_log("ACESSO", "SUCESSO", "Administrador autenticado")
+                proximo = request.args.get("next") or ""
+                # Proteção contra open redirect: só aceita caminhos internos.
+                if _redirecionamento_interno_seguro(proximo):
+                    return redirect(proximo)
+                return redirect(url_for("listar_usuarios"))
+            _registrar_falha_login(ip)
+            flash("Credenciais inválidas.", "error")
+            registrar_log("ACESSO", "FALHA", "Credenciais inválidas")
+        return render_template("admin_login.html")
 
-    @app.route('/admin_logout')
+    @app.route("/admin_logout")
     @login_required
     def admin_logout():
-        session.pop('jwt_token', None)
-        session.pop('is_admin', None)
-        flash('Logout realizado com sucesso!', 'success')
-        registrar_log('ACESSO', 'SUCESSO', 'Admin deslogado')
-        return redirect(url_for('admin_login'))
+        session.pop("jwt_token", None)
+        session.pop("is_admin", None)
+        flash("Logout realizado com sucesso!", "success")
+        registrar_log("ACESSO", "SUCESSO", "Administrador deslogado")
+        return redirect(url_for("admin_login"))
 
-    @app.route('/listar_usuarios')
+    @app.route("/listar_usuarios")
     @login_required
     def listar_usuarios():
         with get_db_connection() as conn:
-            cursor = conn.cursor()
-            cursor.execute('SELECT * FROM usuarios')
-            usuarios = cursor.fetchall()
-        return render_template('admin_usuarios.html', usuarios=usuarios)
+            usuarios = conn.execute(
+                "SELECT id, nome, data_cadastro FROM usuarios ORDER BY nome"
+            ).fetchall()
+        return render_template("admin_usuarios.html", usuarios=usuarios)
 
-    @app.route('/remover_usuario/<int:usuario_id>', methods=['POST'])
+    @app.route("/remover_usuario/<int:usuario_id>", methods=["POST"])
     @login_required
     def remover_usuario(usuario_id):
         with get_db_connection() as conn:
-            cursor = conn.cursor()
-            cursor.execute('DELETE FROM usuarios WHERE id = ?', (usuario_id,))
+            cursor = conn.execute("DELETE FROM usuarios WHERE id = ?", (usuario_id,))
             conn.commit()
-        flash('Usuário removido com sucesso!', 'success')
-        registrar_log('REMOCAO', 'SUCESSO', f'Usuário ID {usuario_id} removido')
-        return redirect(url_for('listar_usuarios'))
+            removido = cursor.rowcount > 0
+        if removido:
+            flash("Usuário removido com sucesso!", "success")
+            registrar_log("REMOCAO", "SUCESSO", f"Usuário ID {usuario_id} removido")
+        else:
+            flash("Usuário não encontrado.", "error")
+            registrar_log(
+                "REMOCAO", "FALHA", f"Tentativa de remover usuário inexistente (ID {usuario_id})"
+            )
+        return redirect(url_for("listar_usuarios"))
 
-    @app.route('/visualizar_logs')
+    @app.route("/visualizar_logs")
     @login_required
     def visualizar_logs():
-        pagina = int(request.args.get('pagina', 1))
+        try:
+            pagina = int(request.args.get("pagina", 1))
+        except (TypeError, ValueError):
+            pagina = 1
         por_pagina = 10
         with get_db_connection() as conn:
-            cursor = conn.cursor()
-            cursor.execute('SELECT COUNT(*) FROM logs_acesso')
-            total = cursor.fetchone()[0]
-            total_paginas = (total + por_pagina - 1) // por_pagina
+            total = conn.execute("SELECT COUNT(*) FROM logs_acesso").fetchone()[0]
+            total_paginas = max(1, (total + por_pagina - 1) // por_pagina)
+            pagina = max(1, min(pagina, total_paginas))
             offset = (pagina - 1) * por_pagina
-            cursor.execute('SELECT * FROM logs_acesso ORDER BY data_hora DESC LIMIT ? OFFSET ?', (por_pagina, offset))
-            logs = cursor.fetchall()
-        return render_template('logs.html', logs=logs, pagina=pagina, total_paginas=total_paginas)
+            logs = conn.execute(
+                """
+                SELECT data_hora, usuario_id, nome_usuario, tipo_operacao,
+                       status, detalhes, ip_origem
+                FROM logs_acesso
+                ORDER BY data_hora DESC
+                LIMIT ? OFFSET ?
+                """,
+                (por_pagina, offset),
+            ).fetchall()
+        return render_template(
+            "logs.html", logs=logs, pagina=pagina, total_paginas=total_paginas
+        )
 
-    @app.route('/dashboard')
+    @app.route("/dashboard")
     def dashboard():
-        return render_template('dashboard.html')
+        if "user_id" not in session:
+            flash("Autentique-se com seu rosto para acessar o painel.", "error")
+            return redirect(url_for("acesso"))
+        return render_template("dashboard.html", nome_usuario=session.get("user_nome"))
+
+    @app.route("/sair")
+    def sair():
+        session.pop("user_id", None)
+        session.pop("user_nome", None)
+        # "Encerrar sessão" também precisa deslogar o admin (F7).
+        session.pop("jwt_token", None)
+        session.pop("is_admin", None)
+        flash("Sessão encerrada.", "success")
+        return redirect(url_for("acesso"))

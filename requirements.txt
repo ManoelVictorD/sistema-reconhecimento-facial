@@ -1,7 +1,13 @@
-echo flask > requirements.txt
-echo flask-wtf >> requirements.txt
-echo face_recognition >> requirements.txt
-echo numpy >> requirements.txt
-echo pillow >> requirements.txt
-echo pyjwt >> requirements.txt
-echo python-decouple >> requirements.txt
+# Dependências do Sistema de Reconhecimento Facial
+# Instalar com: pip install -r requirements.txt
+# ATENÇÃO: o dlib exige CMake e um compilador C++ instalado no sistema.
+
+Flask==3.0.3
+Flask-WTF==1.2.1
+Werkzeug==3.0.4
+face-recognition==1.3.0
+dlib==19.24.2
+numpy==1.26.4
+Pillow==10.4.0
+PyJWT==2.8.0
+python-decouple==3.8

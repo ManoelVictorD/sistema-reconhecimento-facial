@@ -15,10 +15,15 @@
   /* Cores de status e feedback */
   --success-color: #059669;
   --success-light: #10b981;
+  --success-dark: #047857;
   --error-color: #dc2626;
   --error-light: #ef4444;
+  --error-dark: #b91c1c;
   --warning-color: #d97706;
   --warning-light: #f59e0b;
+
+  /* Cor primária em RGB (para uso com rgba()) */
+  --primary-color-rgb: 79, 70, 229;
   
   /* Neutros e tons de cinza */
   --dark-color: #1e293b;

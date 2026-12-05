@@ -26,11 +26,11 @@
                 <tbody>
                     {% for usuario in usuarios %}
                     <tr>
-                        <td>{{ usuario[0] }}</td>
-                        <td>{{ usuario[1] }}</td>
-                        <td>{{ usuario[2] }}</td>
+                        <td>{{ usuario['id'] }}</td>
+                        <td>{{ usuario['nome'] }}</td>
+                        <td>{{ usuario['data_cadastro'] }}</td>
                         <td>
-                            <form method="POST" action="{{ url_for('remover_usuario', usuario_id=usuario[0]) }}" onsubmit="return confirm('Tem certeza?')">
+                            <form method="POST" action="{{ url_for('remover_usuario', usuario_id=usuario['id']) }}" onsubmit="return confirm('Tem certeza?')">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <button type="submit" class="delete-btn">
                                     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -39,6 +39,10 @@
                                 </button>
                             </form>
                         </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="4" style="text-align: center;">Nenhum usuário cadastrado ainda.</td>
                     </tr>
                     {% endfor %}
                 </tbody>

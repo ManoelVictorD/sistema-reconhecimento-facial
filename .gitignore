@@ -1,7 +1,13 @@
 venv/
+.venv/
 instance/
 fotos/
 banco_de_dados.db
+*.db-journal
+*.db-wal
+*.db-shm
 .env
 __pycache__/
 *.pyc
+*.log
+.DS_Store

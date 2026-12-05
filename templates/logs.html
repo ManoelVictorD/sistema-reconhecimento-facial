@@ -27,15 +27,19 @@
                 <tbody>
                     {% for log in logs %}
                     <tr>
-                        <td>{{ log[1] }}</td>
-                        <td>{{ log[3] or 'Sistema' }}</td>
-                        <td>{{ log[4] }}</td>
+                        <td>{{ log['data_hora'] }}</td>
+                        <td>{{ log['nome_usuario'] or 'Sistema' }}</td>
+                        <td>{{ log['tipo_operacao'] }}</td>
                         <td>
-                            <span class="status-badge {{ log[5] | lower | replace('SUCESSO', 'success') | replace('FALHA', 'error') | replace('AVISO', 'warning') }}">
-                                {{ log[5] }}
+                            <span class="status-badge {{ 'success' if log['status'] == 'SUCESSO' else 'error' if log['status'] == 'FALHA' else 'warning' }}">
+                                {{ log['status'] }}
                             </span>
                         </td>
-                        <td>{{ log[6] }}</td>
+                        <td>{{ log['detalhes'] }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="5" style="text-align: center;">Nenhum registro encontrado.</td>
                     </tr>
                     {% endfor %}
                 </tbody>
