@@ -2,7 +2,7 @@
 # Instalar com: pip install -r requirements.txt
 # ATENÇÃO: o dlib exige CMake e um compilador C++ instalado no sistema.
 
-Flask==3.0.3
+Flask==3.1.3
 Flask-WTF==1.2.1
 Werkzeug==3.0.4
 face-recognition==1.3.0
