@@ -1,0 +1,83 @@
+/* ==========================================================================
+   Design tokens COMPARTILHADOS — ecossistema Manoel Victor Duarte
+   ARQUIVO COMPARTILHADO — o conteúdo deve ser IDÊNTICO em:
+     - site-lafaiat ................. assets/css/tokens.css
+     - meu-portfolio ................ css/tokens.css
+     - sistema-reconhecimento-facial  templates (PENDENTE — o P1 do facial
+       está bloqueado aguardando autorização expressa; aplicar lá quando
+       desbloquear, sem mudar nenhum valor)
+   Editar em todos os lugares ou em nenhum; nunca só num deles.
+   P2 (2026-12-05, arsenal): unificação dos dois tokens.css criados no P1
+   (lafaiat e portfólio tinham arquivos diferentes). Nenhum valor visual
+   mudou — só o lugar onde vive e o nome de uma variável (ver "Raio").
+   Identidade travada (não mudar sem decisão do Manoel):
+   navy #0A1628 · teal #00D4B8 · amber #FFB020 · Montserrat/Inter.
+   ========================================================================== */
+
+:root {
+  /* --- §1. Identidade do ecossistema (Manoel) — valores travados --- */
+  --navy: #0A1628;
+  --navy-2: #0E1E33;
+  --navy-3: #132A45;
+  --teal: #00D4B8;
+  --teal-dark: #00A896;
+  --amber: #FFB020;
+  --text: #E8EEF5;            /* texto sobre fundo escuro */
+  --text-muted: #A9B8C9;      /* texto secundário sobre fundo escuro */
+  --border: rgba(0, 212, 184, 0.25);
+
+  /* --- Tipografia do ecossistema --- */
+  --font-head: "Montserrat", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+
+  /* --- Movimento / medidas do ecossistema --- */
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --header-height: 72px;
+
+  /* --- §2. Escalas compartilhadas --- */
+  /* Espaçamento (base 4px). Definido no P2 para adoção gradual — nenhum
+     componente o usa ainda; adotar antes de inventar um valor avulso. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  /* Raio — P2: o antigo --radius único colidia (lafaiat 10px × portfólio
+     14px). Virou escala; os valores NÃO mudaram: lafaiat usa --radius-md,
+     portfólio usa --radius-lg. */
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-full: 999px;
+
+  /* --- §3. Tokens por superfície — L'Afaiat (site do cliente) --- */
+  /* Tema claro + Poppins: identidade própria do site do cliente, NÃO é a
+     identidade navy/teal do ecossistema. Usados só por site-lafaiat; ficam
+     aqui para o arquivo continuar idêntico nos dois repositórios. */
+  --font-sans: "Poppins", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Cores: texto e superfícies claras */
+  --ink: #1a1a1a;             /* texto sobre fundo claro */
+  --body-text: #333333;       /* texto corrido sobre fundo claro */
+  --muted: #4d4d4d;           /* texto secundário sobre fundo claro (contraste ~7:1, AAA) */
+  --muted-light: #d8d8d8;     /* texto secundário sobre fundo escuro (contraste ~7:1, AAA) */
+  --line: #e0e0e0;            /* bordas sobre fundo claro */
+  --surface: #ffffff;
+  --surface-soft: #f5f5f5;
+
+  /* Cores: fundos escuros */
+  --dark: #141414;            /* rodapé / fundos escuros */
+  --dark-soft: #222222;
+
+  /* Cores: estados */
+  --error: #b00020;
+  --focus: #1a73e8;
+
+  /* Medidas */
+  --max-width: 1080px;
+}

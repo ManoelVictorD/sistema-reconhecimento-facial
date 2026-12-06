@@ -1,13 +1,18 @@
 {% extends "base.html" %}
 
+{% block extra_css %}
+<!-- Pico.css v2.1.1 (MIT, classless) vendido localmente: base para as
+     páginas do admin; style.css vem depois e mantém precedência. -->
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pico.min.css') }}">
+{% endblock %}
+
 {% block content %}
 <div class="container">
     <div class="form-wrapper" style="background: var(--log-gradient);">
         <div class="logo-container">
-            <div class="logo-icon">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                </svg>
+            <div class="logo-icon" aria-hidden="true">
+                <!-- Lucide: scroll-text (ISC) — SVG inline -->
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 12h-5" /><path d="M15 8h-5" /><path d="M19 17V5a2 2 0 0 0-2-2H4" /><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3" /></svg>
             </div>
             <h1>Registros de Acesso</h1>
             <p class="subtitle">Página {{ pagina }} de {{ total_paginas }}</p>
@@ -15,13 +20,14 @@
 
         <div class="table-container">
             <table>
+                <caption>Registros de acesso ao sistema</caption>
                 <thead>
                     <tr>
-                        <th>Data/Hora</th>
-                        <th>Usuário</th>
-                        <th>Operação</th>
-                        <th>Status</th>
-                        <th>Detalhes</th>
+                        <th scope="col">Data/Hora</th>
+                        <th scope="col">Usuário</th>
+                        <th scope="col">Operação</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Detalhes</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -48,17 +54,19 @@
 
         <div class="pagination">
             {% if pagina > 1 %}
-                <a href="{{ url_for('visualizar_logs', pagina=pagina-1) }}" class="fancy-btn">Anterior</a>
+                <a href="{{ url_for('visualizar_logs', pagina=pagina-1) }}" class="fancy-btn" aria-label="Página anterior de registros">Anterior</a>
             {% endif %}
-            
-            <span class="page-info">Página {{ pagina }} de {{ total_paginas }}</span>
-            
+
+            <span class="page-info" aria-current="page">Página {{ pagina }} de {{ total_paginas }}</span>
+
             {% if pagina < total_paginas %}
-                <a href="{{ url_for('visualizar_logs', pagina=pagina+1) }}" class="fancy-btn">Próxima</a>
+                <a href="{{ url_for('visualizar_logs', pagina=pagina+1) }}" class="fancy-btn" aria-label="Próxima página de registros">Próxima</a>
             {% endif %}
         </div>
 
         <a href="{{ url_for('listar_usuarios') }}" class="fancy-btn">
+            <!-- Lucide: arrow-left (ISC) — SVG inline -->
+            <span class="btn-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7" /><path d="M19 12H5" /></svg></span>
             Voltar ao Painel
         </a>
     </div>

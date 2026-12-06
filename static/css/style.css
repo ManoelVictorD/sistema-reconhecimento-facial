@@ -965,3 +965,42 @@ tr:hover td {
     font-size: 0.8rem;
   }
 }
+
+/* ==========================================================================
+   P1 (2026-12-06): ícones Lucide (SVG inline, stroke) + acessibilidade
+   ========================================================================== */
+
+/* Os ícones Lucide são stroke (fill="none"); sem isto, a regra
+   `.file-label svg` acima (fill: cor primária) preencheria os traços. */
+.file-label svg.lucide {
+  fill: none;
+  stroke: currentColor;
+}
+
+.file-label:hover svg.lucide {
+  fill: none;
+  stroke: var(--primary-dark);
+}
+
+/* Link "Pular para o conteúdo": fora da tela até receber foco. */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: auto;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.skip-link:focus {
+  left: 1rem;
+  top: 1rem;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  z-index: 100;
+  padding: 0.5rem 1rem;
+  background: var(--dark-color);
+  color: #fff;
+  border-radius: var(--radius-md);
+}

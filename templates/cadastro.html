@@ -5,16 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Cadastro Biométrico</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
-    <div class="container">
+    <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+    <main id="conteudo" class="container">
         <div class="form-wrapper" style="background: var(--cadastro-gradient);">
             <div class="logo-container">
-                <div class="logo-icon">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/>
-                    </svg>
+                <div class="logo-icon" aria-hidden="true">
+                    <!-- Lucide: user-plus (ISC) — SVG inline -->
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><line x1="19" x2="19" y1="8" y2="14" /><line x1="22" x2="16" y1="11" y2="11" /></svg>
                 </div>
                 <h1>Cadastro Biométrico</h1>
                 <p class="subtitle">Registre sua identidade facial</p>
@@ -24,32 +25,28 @@
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="form-group">
                     <label for="nome" class="fancy-label">Nome Completo</label>
-                    <input type="text" id="nome" name="nome" class="fancy-input" required placeholder="Digite seu nome completo">
+                    <input type="text" id="nome" name="nome" class="fancy-input" required placeholder="Digite seu nome completo" autocomplete="name">
                 </div>
                 <div class="form-group">
                     <label for="foto" class="fancy-label">Imagem Facial</label>
                     <div class="camera-preview">
-                        <div class="camera-icon">
-                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
-                                <path d="M12 9a3.75 3.75 0 100 7.5A3.75 3.75 0 0012 9z"/>
-                                <path fill-rule="evenodd" d="M9.344 3.071a49.52 49.52 0 015.312 0c.967.052 1.83.585 2.332 1.39l.821 1.317c.24.383.645.643 1.11.71.386.054.77.113 1.152.177 1.432.239 2.429 1.493 2.429 2.909V18a3 3 0 01-3 3h-15a3 3 0 01-3-3V9.574c0-1.416.997-2.67 2.429-2.909.382-.064.766-.123 1.151-.178a1.56 1.56 0 001.11-.71l.822-1.315a2.942 2.942 0 012.332-1.39zM6.75 12.75a5.25 5.25 0 1110.5 0 5.25 5.25 0 01-10.5 0zm12-1.5a.75.75 0 100-1.5.75.75 0 000 1.5z" clip-rule="evenodd"/>
-                            </svg>
+                        <div class="camera-icon" aria-hidden="true">
+                            <!-- Lucide: camera (ISC) — SVG inline -->
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z" /><circle cx="12" cy="13" r="3" /></svg>
                         </div>
-                        <p>Foto frontal com boa iluminação</p>
+                        <p id="foto-ajuda">Foto frontal com boa iluminação</p>
                     </div>
                     <div class="upload-instructions">
                         <div class="instruction-item">
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
-                            </svg>
+                            <!-- Lucide: check (ISC) — SVG inline -->
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
                             <span>Rosto deve ocupar pelo menos 50% da imagem</span>
                         </div>
                     </div>
-                    <input type="file" id="foto" name="foto" accept=".jpg,.jpeg,.png" class="inputfile" required>
+                    <input type="file" id="foto" name="foto" accept=".jpg,.jpeg,.png" class="inputfile" required aria-describedby="foto-ajuda">
                     <label for="foto" class="file-label">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="17" viewBox="0 0 20 17">
-                            <path d="M10 0l-5.2 4.9h3.2v3h4v-3h3.2l-5.2-4.9zm9.3 11.5l-3.2-2.1h-2l3.4 2.6h-3.5c-.1 0-.2.1-.2.1l-.8 2.3h-6l-.8-2.2c-.1-.1-.2-.1-.2-.1h-3.5l3.4-2.6h-2l-3.2 2.1c-.4.3-.7.6-1 1l.2 1.1 2.2 7.1h10.2l2.2-7.1.2-1.1c-.3-.4-.6-.8-1-1zm-1 6l-2.2-6.8h-10.4l-2.2 6.8h14.8z"/>
-                        </svg>
+                        <!-- Lucide: upload (ISC) — SVG inline -->
+                        <svg class="lucide" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12" /><path d="m17 8-5-5-5 5" /><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /></svg>
                         <span>Selecione uma foto</span>
                     </label>
                 </div>
@@ -58,7 +55,7 @@
 
             {% with messages = get_flashed_messages(with_categories=true) %}
                 {% if messages %}
-                    <div class="message-container">
+                    <div class="message-container" role="alert" aria-live="polite">
                         {% for category, message in messages %}
                             <p class="{{ category }}">{{ message }}</p>
                         {% endfor %}
@@ -66,7 +63,7 @@
                 {% endif %}
             {% endwith %}
         </div>
-    </div>
+    </main>
     <script src="{{ url_for('static', filename='js/script.js') }}"></script>
 </body>
 </html>

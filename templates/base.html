@@ -5,10 +5,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Sistema de Reconhecimento Facial{% endblock %}</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Design tokens compartilhados do ecossistema (byte-idênticos aos de
+         meu-portfolio e site-lafaiat; carregar antes de style.css, que
+         mantém precedência sobre os tokens). -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">
+    {% block extra_css %}{% endblock %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
+    <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+    <main id="conteudo">
     {% block content %}{% endblock %}
+    </main>
     <script src="{{ url_for('static', filename='js/script.js') }}"></script>
 </body>
 </html>

@@ -6,9 +6,13 @@
     <title>Verificação em duas etapas — Acesso Administrativo</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">
+    <!-- Pico.css v2.1.1 (MIT, classless) vendido localmente: base para as
+         páginas do admin; style.css vem depois e mantém precedência. -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/pico.min.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
+    <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
     <main id="conteudo" class="container">
         <div class="form-wrapper" style="background: var(--login-gradient);">
             <div class="logo-container">

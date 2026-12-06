@@ -1,13 +1,18 @@
 {% extends "base.html" %}
 
+{% block extra_css %}
+<!-- Pico.css v2.1.1 (MIT, classless) vendido localmente: base para as
+     páginas do admin; style.css vem depois e mantém precedência. -->
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pico.min.css') }}">
+{% endblock %}
+
 {% block content %}
 <div class="container">
     <div class="form-wrapper" style="background: var(--admin-gradient);">
         <div class="logo-container">
-            <div class="logo-icon">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/>
-                </svg>
+            <div class="logo-icon" aria-hidden="true">
+                <!-- Lucide: users (ISC) — SVG inline -->
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><path d="M16 3.128a4 4 0 0 1 0 7.744" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><circle cx="9" cy="7" r="4" /></svg>
             </div>
             <h1>Gerenciar Usuários</h1>
             <p class="subtitle">Total: {{ usuarios|length }} cadastrados</p>
@@ -15,12 +20,13 @@
 
         <div class="table-container">
             <table>
+                <caption>Usuários cadastrados no sistema</caption>
                 <thead>
                     <tr>
-                        <th>ID</th>
-                        <th>Nome</th>
-                        <th>Data Cadastro</th>
-                        <th>Ações</th>
+                        <th scope="col">ID</th>
+                        <th scope="col">Nome</th>
+                        <th scope="col">Data Cadastro</th>
+                        <th scope="col">Ações</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -32,10 +38,9 @@
                         <td>
                             <form method="POST" action="{{ url_for('remover_usuario', usuario_id=usuario['id']) }}" onsubmit="return confirm('Tem certeza?')">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <button type="submit" class="delete-btn">
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                        <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/>
-                                    </svg>
+                                <button type="submit" class="delete-btn" aria-label="Remover usuário {{ usuario['nome'] }}" title="Remover usuário {{ usuario['nome'] }}">
+                                    <!-- Lucide: trash (ISC) — SVG inline -->
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6" /><path d="M14 11v6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /><path d="M3 6h18" /><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></svg>
                                 </button>
                             </form>
                         </td>
@@ -51,9 +56,13 @@
 
         <div class="admin-actions">
             <a href="{{ url_for('visualizar_logs') }}" class="fancy-btn">
+                <!-- Lucide: file-text (ISC) — SVG inline -->
+                <span class="btn-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /><path d="M14 2v5a1 1 0 0 0 1 1h5" /><path d="M10 9H8" /><path d="M16 13H8" /><path d="M16 17H8" /></svg></span>
                 Ver Logs
             </a>
             <a href="{{ url_for('admin_logout') }}" class="fancy-btn" style="background: linear-gradient(to right, #ef4444, #dc2626);">
+                <!-- Lucide: log-out (ISC) — SVG inline -->
+                <span class="btn-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 17 5-5-5-5" /><path d="M21 12H9" /><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /></svg></span>
                 Sair
             </a>
         </div>

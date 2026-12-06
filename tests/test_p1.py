@@ -232,3 +232,113 @@ def test_sqlite_storage_uri_invalida_rejeitada():
         SQLiteStorage("redis://localhost:6379")
     with pytest.raises(ValueError):
         SQLiteStorage(None)
+
+
+# ---------------------------------------------------------------------------
+# Templates / assets (P1 — a11y, tokens.css, Lucide, Pico.css)
+# ---------------------------------------------------------------------------
+def _ler_template(nome):
+    import os
+
+    raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with open(os.path.join(raiz, "templates", nome), encoding="utf-8") as fh:
+        return fh.read()
+
+
+def _ler_static(caminho):
+    import os
+
+    raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with open(os.path.join(raiz, "static", caminho), "rb") as fh:
+        return fh.read()
+
+
+def test_tokens_css_byte_identico_ao_portfolio():
+    import hashlib
+
+    conteudo = _ler_static("css/tokens.css")
+    assert len(conteudo) == 3487
+    # SHA do blob git do tokens.css do meu-portfolio (ver auditoria §1):
+    # "blob <tamanho>\0" + conteúdo, SHA-1. É hash de conteúdo (git),
+    # não uso de segurança — por isso usedforsecurity=False (B324).
+    blob_sha = hashlib.sha1(
+        b"blob %d\0" % len(conteudo) + conteudo, usedforsecurity=False
+    ).hexdigest()
+    assert blob_sha == "caf19e399947e0b35f8dca8b3cf8d0c0d4ea24e4"
+
+
+def test_pico_css_vendido_localmente():
+    conteudo = _ler_static("css/pico.min.css")
+    assert len(conteudo) == 71040
+    assert conteudo.startswith(b"@charset")
+    assert b"Pico CSS" in conteudo[:500]
+    assert b"v2.1.1" in conteudo[:500]
+
+
+def test_templates_admin_usam_pico_local():
+    for nome in ("admin_login.html", "admin_usuarios.html", "logs.html", "admin_mfa.html"):
+        html = _ler_template(nome)
+        assert "css/pico.min.css" in html, nome
+        assert "cdn" not in html.lower(), nome  # nada de CDN externo
+
+
+def test_base_e_templates_usam_tokens():
+    assert "css/tokens.css" in _ler_template("base.html")
+    assert "css/tokens.css" in _ler_template("cadastro.html")
+    assert "css/tokens.css" in _ler_template("admin_login.html")
+
+
+def test_a11y_autocomplete_e_rotulos():
+    cadastro = _ler_template("cadastro.html")
+    assert 'autocomplete="name"' in cadastro
+    assert 'aria-describedby="foto-ajuda"' in cadastro
+    login = _ler_template("admin_login.html")
+    assert 'autocomplete="username"' in login
+    assert 'autocomplete="current-password"' in login
+    mfa = _ler_template("admin_mfa.html")
+    assert 'autocomplete="one-time-code"' in mfa
+    assert 'inputmode="numeric"' in mfa
+
+
+def test_a11y_tabelas_caption_e_scope():
+    usuarios = _ler_template("admin_usuarios.html")
+    assert "<caption>" in usuarios
+    assert usuarios.count('scope="col"') == 4
+    assert 'aria-label="Remover usuário' in usuarios
+    logs = _ler_template("logs.html")
+    assert "<caption>" in logs
+    assert logs.count('scope="col"') == 5
+    assert 'aria-label="Página anterior de registros"' in logs
+    assert 'aria-label="Próxima página de registros"' in logs
+
+
+def test_a11y_landmarks_e_mensagens():
+    base = _ler_template("base.html")
+    assert '<main id="conteudo">' in base
+    assert 'class="skip-link"' in base
+    for nome in ("acesso.html", "cadastro.html", "admin_login.html", "dashboard.html"):
+        html = _ler_template(nome)
+        assert 'role="alert"' in html, nome
+        assert 'aria-live="polite"' in html, nome
+
+
+def test_lucide_svg_inline_nos_templates():
+    acesso = _ler_template("acesso.html")
+    assert "M8 14s1.5 2 4 2 4-2 4-2" in acesso  # scan-face
+    assert "M13.997 4a2 2 0 0 1 1.76 1.05" in acesso  # camera
+    assert "M12 3v12" in acesso  # upload
+    cadastro = _ler_template("cadastro.html")
+    assert "M16 21v-2a4 4 0 0 0-4-4H6" in cadastro  # user-plus
+    assert "M20 6 9 17l-5-5" in cadastro  # check
+    assert "M20 13c0 5-3.5 7.5-7.66 8.95" in _ler_template("admin_login.html")  # shield-check
+    assert "M16 3.128a4 4 0 0 1 0 7.744" in _ler_template("admin_usuarios.html")  # users
+    assert "M10 11v6" in _ler_template("admin_usuarios.html")  # trash
+    assert "M8 21h12a2 2 0 0 0 2-2v-1" in _ler_template("logs.html")  # scroll-text
+    assert "M2.586 17.414A2 2 0 0 0 2 18.828" in _ler_template("admin_mfa.html")  # key-round
+
+
+def test_style_css_tem_regras_lucide_e_skip_link():
+    css = _ler_static("css/style.css").decode("utf-8")
+    assert ".file-label svg.lucide" in css
+    assert ".skip-link" in css
+    assert ".skip-link:focus" in css
