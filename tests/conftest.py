@@ -157,8 +157,14 @@ class _FileStorage:
         self.filename = filename
 
     def save(self, dst):
+        # Guarda de path traversal (mesma regra do app): o destino tem
+        # que estar dentro do diretório temporário dos testes.
+        base = os.path.abspath(tempfile.gettempdir())
+        resolvido = os.path.abspath(dst)
+        if os.path.commonpath([resolvido, base]) != base:
+            raise ValueError("Destino fora do diretório temporário.")
         self.stream.seek(0)
-        with open(dst, "wb") as fh:
+        with open(resolvido, "wb") as fh:
             fh.write(self.stream.read())
 
 
@@ -169,7 +175,12 @@ class _FailingSaveFile:
         self.filename = filename
 
     def save(self, dst):
-        with open(dst, "wb") as fh:
+        # Mesma guarda de path traversal do _FileStorage.
+        base = os.path.abspath(tempfile.gettempdir())
+        resolvido = os.path.abspath(dst)
+        if os.path.commonpath([resolvido, base]) != base:
+            raise ValueError("Destino fora do diretório temporário.")
+        with open(resolvido, "wb") as fh:
             fh.write(b"parcial")
         raise OSError("falha simulada de escrita")
 

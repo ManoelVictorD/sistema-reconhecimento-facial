@@ -9,6 +9,7 @@ os módulos REAIS — o SQLite é stdlib).
 import json
 import logging
 import time
+from urllib.parse import urlparse
 
 import pytest
 
@@ -55,9 +56,12 @@ def test_limiter_backend_persistente_sqlite(client):
     assert limiter.strategy == "fixed-window"
     assert limiter.default_limits == ["200 per day", "50 per hour"]
     uri = client.app.config["RATELIMIT_STORAGE_URI"]
-    assert uri.startswith("sqlite://")
-    assert uri.endswith("limiter.db")
-    assert "srf-test-" in uri  # arquivo temporário dos testes, não o repo
+    # Parse de URL de verdade (não substring): o esquema tem que ser
+    # sqlite e o caminho tem que terminar no arquivo do limiter.
+    parsed = urlparse(uri)
+    assert parsed.scheme == "sqlite"
+    assert parsed.path.endswith("limiter.db")
+    assert "srf-test-" in parsed.path  # arquivo temporário dos testes, não o repo
 
 
 def test_limiter_limites_por_rota(client):

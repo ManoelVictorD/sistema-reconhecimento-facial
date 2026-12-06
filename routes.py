@@ -7,6 +7,7 @@ import secrets
 import time
 from datetime import datetime, timedelta, timezone
 from functools import wraps
+from urllib.parse import urlparse
 
 import face_recognition
 import jwt
@@ -75,14 +76,21 @@ _HASH_DUMMY = generate_password_hash(secrets.token_hex(16))
 def _redirecionamento_interno_seguro(proximo: str) -> bool:
     """Aceita apenas caminhos relativos no mesmo host.
 
-    Rejeita ``//evil.com``, ``///evil.com``, ``/\\evil.com`` e
-    ``/\\/evil.com``: os navegadores normalizam ``///`` e ``\\`` como
-    ``//``, o que transformaria o caminho em URL externa — e o
-    ``urlparse(...).netloc`` vazio não detecta esses casos. Rejeita
-    também ``%2F``/``%5C`` (barra e barra invertida codificadas):
-    ``/%2Fevil.com`` pode ser decodificado para ``//evil.com`` por
-    algum proxy no caminho até o navegador.
+    O ``urlparse`` é o check que o CodeQL reconhece como sanitizador de
+    open redirect (``py/url-redirection``): exige esquema e netloc vazios,
+    ou seja, o destino não tem host — é um caminho local. Os checks
+    adicionais cobrem o que o ``urlparse`` não detecta sozinho:
+    ``//evil.com``, ``///evil.com``, ``/\\evil.com`` e ``/\\/evil.com``
+    (os navegadores normalizam ``///`` e ``\\`` como ``//``, o que
+    transformaria o caminho em URL externa) e ``%2F``/``%5C`` (barra e
+    barra invertida codificadas: ``/%2Fevil.com`` pode ser decodificado
+    para ``//evil.com`` por algum proxy no caminho até o navegador).
     """
+    if not proximo:
+        return False
+    parsed = urlparse(proximo)
+    if parsed.scheme or parsed.netloc:
+        return False
     if not proximo.startswith("/") or proximo.startswith("//"):
         return False
     if "\\" in proximo:
@@ -161,6 +169,21 @@ def _limpar_estado_mfa() -> None:
     session.pop("mfa_next", None)
 
 
+def _caminho_dentro_da_pasta(caminho: str, pasta: str) -> str:
+    """Resolve o caminho e garante que ele está dentro de ``pasta``.
+
+    Sanitizador de path traversal (``py/path-injection``): resolve o
+    ``abspath`` dos dois lados e exige que o caminho resolvido esteja
+    dentro da pasta (``commonpath``). Levanta ``ValueError`` fora dela.
+    Devolve o caminho absoluto resolvido.
+    """
+    base = os.path.abspath(pasta)
+    resolvido = os.path.abspath(caminho)
+    if os.path.commonpath([resolvido, base]) != base:
+        raise ValueError("Caminho fora da pasta permitida.")
+    return resolvido
+
+
 def _salvar_upload_temporario(foto, pasta_upload: str) -> str:
     """Valida e salva o upload em arquivo temporário com nome único.
 
@@ -172,7 +195,10 @@ def _salvar_upload_temporario(foto, pasta_upload: str) -> str:
     if not arquivo_permitido(foto.filename):
         raise ValueError("Formato não permitido. Envie uma imagem JPG ou PNG.")
     os.makedirs(pasta_upload, exist_ok=True)
-    caminho = os.path.join(pasta_upload, nome_arquivo_seguro(foto.filename))
+    nome = os.path.basename(nome_arquivo_seguro(foto.filename))
+    caminho = _caminho_dentro_da_pasta(
+        os.path.join(pasta_upload, nome), pasta_upload
+    )
     try:
         foto.save(caminho)
         validar_imagem(caminho)
@@ -186,9 +212,16 @@ def _salvar_upload_temporario(foto, pasta_upload: str) -> str:
 
 
 def _preparar_imagem(caminho_foto: str) -> None:
-    """Redimensiona a imagem temporária para acelerar o processamento."""
-    imagem_redimensionada = resize_image(caminho_foto)
-    imagem_redimensionada.save(caminho_foto)
+    """Redimensiona a imagem temporária para acelerar o processamento.
+
+    O caminho é validado contra a pasta de uploads antes de abrir e de
+    salvar (mesma regra de ``_salvar_upload_temporario``): nada fora da
+    pasta é lido nem escrito.
+    """
+    pasta_upload = current_app.config["UPLOAD_FOLDER"]
+    caminho_seguro = _caminho_dentro_da_pasta(caminho_foto, pasta_upload)
+    imagem_redimensionada = resize_image(caminho_seguro)
+    imagem_redimensionada.save(caminho_seguro)
 
 
 def _extrair_encoding(caminho_foto: str) -> list:
