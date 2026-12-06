@@ -327,6 +327,30 @@ def test_admin_login_lockout_expires(client):
     assert "jwt_token" in client.session
 
 
+def test_admin_login_lockout_progressivo(client):
+    """Camada adicional 2026-12-06: o 2º bloqueio dura o dobro (10 min)."""
+    import time as _time
+
+    for _ in range(5):
+        login_admin(client, password="errada")
+    registro = routes_module._tentativas_login["127.0.0.1"]
+    assert registro["bloqueios"] == 1
+    registro["bloqueado_ate"] = _time.time() - 1  # 1º bloqueio expirado
+    for _ in range(5):
+        login_admin(client, password="errada")
+    registro = routes_module._tentativas_login["127.0.0.1"]
+    assert registro["bloqueios"] == 2
+    duracao = registro["bloqueado_ate"] - _time.time()
+    assert 590 < duracao <= 600  # 10 minutos (5 min x 2)
+
+
+def test_cadastro_nome_muito_longo_rejeitado(client):
+    """Camada adicional 2026-12-06: nome acima de 100 caracteres é rejeitado."""
+    resp = client.post("/cadastro", data={"nome": "A" * 101})
+    assert resp.status_code == 302
+    assert any("Nome inválido" in m for m in client.flashed_messages())
+
+
 def test_admin_login_open_redirect_blocked(client):
     resp = client.post(
         "/admin_login?next=https://evil.com",

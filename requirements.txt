@@ -16,10 +16,11 @@ dlib==19.24.2
 # (CVE-2026-24049) — o 80.9.0 vendorava as vulneráveis (5.3.0/0.45.1).
 # Validado com smoke real (dlib) em 2026-12-06.
 setuptools==81.0.0
-# wheel>=0.46.2: piso de segurança (CVE-2026-24049, fix 0.46.2). O wheel
-# do venv hoje é 0.48.0 (instalado no Dockerfile); o piso impede que uma
-# mudança futura no Dockerfile volte a trazer versão vulnerável.
-wheel>=0.46.2
+# wheel==0.48.0 (pinado em 2026-12-06, era >=0.46.2): piso de segurança
+# (CVE-2026-24049, fix 0.46.2) e pin exato para o pip-audit do CI
+# auditar uma versão determinada. 0.48.0 é a versão instalada no
+# Dockerfile hoje.
+wheel==0.48.0
 numpy==1.26.4
 Pillow==13.0.0
 PyJWT==2.15.1

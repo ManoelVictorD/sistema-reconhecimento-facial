@@ -93,8 +93,37 @@ jobs:
         uses: github/codeql-action/init@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6 # v3
         with:
           languages: python
+          # Queries estendidas (camada adicional 2026-12-06): cobre
+          # mais padrões que o conjunto padrão, sem remover o Semgrep.
+          # O analyze não falha o CI por alerta — os achados vão para
+          # a aba Security; o bloqueio continua sendo o Semgrep.
+          queries: security-extended
       - name: Analisar
         uses: github/codeql-action/analyze@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6 # v3
+
+  pip-audit:
+    name: pip-audit (dependências Python)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Instalar o pip-audit
+        run: pip install pip-audit
+      # Bloqueante em qualquer vulnerabilidade conhecida no
+      # requirements.txt. O pip-audit (2.x) NÃO tem filtro por
+      # severidade (--severity/--fail-on não existem — verificado em
+      # 2026-12-06), por isso o portão é qualquer vuln, MAIS estrito
+      # que a baseline (HIGH/CRITICAL). As únicas exceções são as duas
+      # vulns da E1 (docs/threat-model.md): setuptools 81.0.0 é pin
+      # obrigatório (pkg_resources) e as vulns são MEDIUM/LOW,
+      # específicas de macOS/Windows — sem efeito no Linux/Docker.
+      - name: Auditar requirements.txt
+        run: |
+          pip-audit -r requirements.txt --desc \
+            --ignore-vuln GHSA-h35f-9h28-mq5c \
+            --ignore-vuln GHSA-xmj3-9gf7-h52w
 
   gitleaks:
     name: Gitleaks (varredura de segredos no histórico)

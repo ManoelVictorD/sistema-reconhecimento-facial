@@ -76,8 +76,16 @@ providenciar a base legal e os processos correspondentes.
   e verificação de hash sempre executada (com hash dummy quando o
   usuário está errado), para não revelar por timing se o usuário
   existe.
-- Rate limiting em memória: 5 tentativas inválidas por IP → bloqueio
-  de 5 minutos.
+- Rate limiting em duas camadas: Flask-Limiter com backend
+  persistente em SQLite (`instance/limiter.db`, sobrevive a
+  reinícios e vale para todos os workers — 5 tentativas/min no
+  login admin, 20/min em `/cadastro` e `/acesso`) + bloqueio
+  progressivo em memória: 5 tentativas inválidas por IP → bloqueio
+  de 5 minutos, dobrando a cada bloqueio seguinte (10, 20, 40 min)
+  até o teto de 1 hora.
+- Security headers via Flask-Talisman (CSP restritiva, HSTS quando
+  `TALISMAN_FORCE_HTTPS=True`, `X-Content-Type-Options`,
+  `Referrer-Policy`, `X-Frame-Options` via `frame-ancestors 'none'`).
 - O login gera um JWT HS256 de 30 min, guardado na sessão Flask.
   **Limitação conhecida:** o JWT não tem revogação — um token
   roubado vale até expirar.
@@ -128,6 +136,6 @@ providenciar a base legal e os processos correspondentes.
   reverso confiável, configure `TRUSTED_PROXIES` (sem ele, o rate
   limiting por IP vira global).
 - Rode com `FLASK_DEBUG=False` e bind local (`127.0.0.1`) salvo
-  atrás de proxy confiável.
-- Para produção com múltiplos workers, migre o rate limiting para
-  backend persistente (ex.: Flask-Limiter) — o atual é em memória.
+  atrás de proxy confiável. Em produção (Docker), o gunicorn roda
+  com `--timeout 120` (o processamento facial pode demorar) e o
+  upload é limitado a 16 MB.

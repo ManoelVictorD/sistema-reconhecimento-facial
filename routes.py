@@ -47,7 +47,9 @@ from utils import (
 TOLERANCIA_RECONHECIMENTO = 0.6  # limiar do face_recognition.compare_faces
 SESSAO_ADMIN_SEGUNDOS = 1800  # 30 minutos
 MAX_TENTATIVAS_LOGIN = 5
-BLOQUEIO_LOGIN_SEGUNDOS = 300  # 5 minutos
+BLOQUEIO_LOGIN_SEGUNDOS = 300  # 5 minutos (primeiro bloqueio)
+BLOQUEIO_MAXIMO_SEGUNDOS = 3600  # 1 hora (teto do bloqueio progressivo)
+MAX_NOME_USUARIO = 100  # caracteres (validação de entrada do cadastro)
 
 # Tentativas de login por IP (memória do processo). Atrás de um proxy
 # reverso, configure TRUSTED_PROXIES (ver app.py) para que o
@@ -169,15 +171,28 @@ def _login_bloqueado(ip: str) -> bool:
     if registro["falhas"] >= MAX_TENTATIVAS_LOGIN:
         if time.time() < registro["bloqueado_ate"]:
             return True
-        _tentativas_login.pop(ip, None)  # bloqueio expirou
+        # Bloqueio expirou: zera as falhas mas MANTÉM o contador de
+        # bloqueios — o próximo bloqueio será mais longo (progressivo).
+        registro["falhas"] = 0
     return False
 
 
 def _registrar_falha_login(ip: str) -> None:
-    registro = _tentativas_login.setdefault(ip, {"falhas": 0, "bloqueado_ate": 0})
+    registro = _tentativas_login.setdefault(
+        ip, {"falhas": 0, "bloqueado_ate": 0, "bloqueios": 0}
+    )
     registro["falhas"] += 1
     if registro["falhas"] >= MAX_TENTATIVAS_LOGIN:
-        registro["bloqueado_ate"] = time.time() + BLOQUEIO_LOGIN_SEGUNDOS
+        # Bloqueio PROGRESSIVO (camada adicional 2026-12-06): a duração
+        # dobra a cada bloqueio (5, 10, 20, 40 min) até o teto de 1 h.
+        # O primeiro bloqueio continua sendo de 5 minutos — o
+        # comportamento documentado e testado não muda.
+        registro["bloqueios"] = registro.get("bloqueios", 0) + 1
+        duracao = min(
+            BLOQUEIO_LOGIN_SEGUNDOS * (2 ** (registro["bloqueios"] - 1)),
+            BLOQUEIO_MAXIMO_SEGUNDOS,
+        )
+        registro["bloqueado_ate"] = time.time() + duracao
 
 
 def _codigo_mfa_valido(codigo: str) -> bool:
@@ -191,8 +206,14 @@ def _codigo_mfa_valido(codigo: str) -> bool:
     segredo = config("ADMIN_TOTP_SECRET", default=None)
     if not segredo:
         return False
+    codigo = (codigo or "").strip()
+    # Validação de entrada do código: TOTP tem sempre 6 dígitos. Sem
+    # isto, qualquer string chegaria ao pyotp (que a rejeitaria, mas
+    # sem o formato explícito validado antes de usar).
+    if len(codigo) != 6 or not codigo.isdigit():
+        return False
     try:
-        return bool(pyotp.TOTP(segredo).verify((codigo or "").strip(), valid_window=1))
+        return bool(pyotp.TOTP(segredo).verify(codigo, valid_window=1))
     except Exception:  # noqa: BLE001 - segredo base32 inválido, etc.
         current_app.logger.error("ADMIN_TOTP_SECRET inválido", exc_info=True)
         return False
@@ -321,9 +342,10 @@ def register_routes(app):
             foto = request.files.get("foto")
             caminho_foto = None
             try:
-                if not nome or len(nome) < 3:
+                if not nome or len(nome) < 3 or len(nome) > MAX_NOME_USUARIO:
                     flash(
-                        "Nome inválido. Informe o nome completo (mínimo de 3 caracteres).",
+                        "Nome inválido. Informe o nome completo (mínimo de 3 "
+                        f"e máximo de {MAX_NOME_USUARIO} caracteres).",
                         "error",
                     )
                     return redirect(url_for("cadastro"))

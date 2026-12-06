@@ -139,5 +139,35 @@ com a justificativa registrada aqui.
 
 Toda mudança de segurança (nova rota, novo segredo, nova dependência,
 novo fluxo de dados) deve atualizar este arquivo na mesma PR. A
-varredura contínua é feita pelo CI (Bandit, Semgrep, CodeQL, Gitleaks,
-Trivy na imagem Docker) — ver `.github/workflows/ci.yml`.
+varredura contínua é feita pelo CI (Bandit, Semgrep, CodeQL
+security-extended, pip-audit, Gitleaks, Trivy na imagem Docker) — ver
+`.github/workflows/ci.yml`.
+
+## 7. Camadas adicionais — 2026-12-06
+
+Além da baseline, implementadas nesta data (o pin
+`setuptools==81.0.0` e o comportamento de redirect — allowlist com
+query string descartada — foram PRESERVADOS, sem mudança):
+
+- **pip-audit bloqueante no CI** (job `pip-audit`): audita o
+  `requirements.txt` e falha em qualquer vulnerabilidade conhecida.
+  O pip-audit não tem filtro por severidade, por isso o job ignora
+  explicitamente só as duas vulns da exceção E1
+  (`GHSA-h35f-9h28-mq5c`, `GHSA-xmj3-9gf7-h52w` — MEDIUM/LOW,
+  específicas de macOS/Windows, sem efeito no Linux/Docker).
+- **Bloqueio progressivo de login**: 5, 10, 20, 40 min até o teto
+  de 1 h (antes: fixo em 5 min). O primeiro bloqueio continua em
+  5 min; o Flask-Limiter (SQLite persistente) continua como
+  primeira camada.
+- **Validação de entrada**: nome do cadastro limitado a 100
+  caracteres; código MFA só aceito com 6 dígitos numéricos.
+- **Timeout de requisição**: gunicorn `--timeout 120`
+  `--graceful-timeout 30` no Dockerfile (o processamento facial
+  pode demorar mais que o padrão de 30 s).
+- **CodeQL security-extended** no job `codeql` (além do Semgrep).
+- **Dependabot docker** (imagem base fixada por digest).
+- **Dependency review** em PRs (`.github/workflows/dependency-review.yml`,
+  falha em HIGH/CRITICAL) e **OSSF Scorecard** semanal
+  (`.github/workflows/scorecard.yml`, sem publicar nada no repo).
+- **CORS**: não se aplica — o app não expõe API cross-origin
+  (só HTML próprio, `form-action 'self'` no CSP).

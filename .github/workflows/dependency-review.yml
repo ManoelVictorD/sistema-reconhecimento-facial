@@ -1,0 +1,25 @@
+# Dependency Review — sistema-reconhecimento-facial
+#
+# Roda SÓ em pull requests: revisa as dependências que o PR adiciona
+# ou altera e FALHA se alguma tiver vulnerabilidade HIGH/CRITICAL
+# conhecida (ou licença negada). Camada adicional 2026-12-06 — não
+# substitui o pip-audit/Trivy do CI, que cobrem o estado atual do main.
+# Todas as actions pinadas pelo SHA (mesma regra do ci.yml).
+
+name: Dependency Review
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Dependency Review
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
