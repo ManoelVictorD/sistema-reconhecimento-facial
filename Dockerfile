@@ -21,7 +21,9 @@
 # - O dlib (face_recognition) exige CMake + compilador C++: o build dele
 #   acontece no stage builder (pode levar 10-20 min se não houver wheel
 #   para a plataforma). Sem os pacotes de build, o pip falha ao compilar
-#   o dlib 19.24.2 a partir do fonte.
+#   o dlib 19.24.2 a partir do fonte. O build usa --no-build-isolation
+#   (ver o comentário no stage builder): o cmake 4.x do PyPI quebra o
+#   pybind11 antigo do dlib; usa-se o cmake 3.25.1 do apt.
 # - O SBOM do pip (`pip/_vendor/bom.cdx.json`) é removido no build: o pip
 #   26.x lista ali o setuptools 70.3.0 (dependência de build do próprio
 #   pip) e o Trivy o interpreta como pacote instalado — falso positivo
@@ -57,9 +59,19 @@ COPY requirements.txt .
 # pip), e o Trivy interpreta esse SBOM como pacotes instalados —
 # falso positivo CVE-2025-47273 (nenhum setuptools 70.3.0 existe na
 # imagem: o venv e a base têm 84.2.1 ou superior; verificado no trading).
+#
+# --no-build-isolation (OBRIGATÓRIO — não remover): sem ele, o pip cria
+# um ambiente isolado de build e instala o `cmake` mais recente do PyPI
+# (hoje o 4.x). O dlib 19.24.2 traz um pybind11 antigo
+# (cmake_minimum_required < 3.5) e o CMake 4.x REMOVEU a compatibilidade
+# com < 3.5 — o configure morre com "Compatibility with CMake < 3.5 has
+# been removed from CMake" e o build da imagem falha em ~50 s (CI run
+# 47642707207, job Trivy, 2026-12-06). Com --no-build-isolation, o build
+# usa o cmake 3.25.1 instalado via apt neste stage (aceita o mínimo
+# antigo, só com aviso) e o setuptools/wheel do venv.
 RUN python -m venv /opt/venv \
     && /opt/venv/bin/pip install --upgrade pip setuptools wheel \
-    && /opt/venv/bin/pip install -r requirements.txt \
+    && /opt/venv/bin/pip install --no-build-isolation -r requirements.txt \
     && rm -f /opt/venv/lib/python3.11/site-packages/pip/_vendor/bom.cdx.json
 
 # ---------------------------------------------------------------------------

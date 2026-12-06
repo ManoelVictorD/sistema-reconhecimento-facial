@@ -367,6 +367,10 @@ def test_dockerfile_multistage_nao_root():
     assert "gunicorn" in dockerfile
     assert "HEALTHCHECK" in dockerfile and "/health" in dockerfile
     assert "cmake" in dockerfile.lower()  # build do dlib
+    # O build do dlib QUEBRA com o cmake 4.x do PyPI (pybind11 antigo,
+    # cmake_minimum_required < 3.5): o Dockerfile precisa usar o cmake
+    # do apt via --no-build-isolation (CI run 47642707207, 2026-12-06).
+    assert "--no-build-isolation" in dockerfile
     assert os.path.exists(os.path.join(raiz, ".dockerignore"))
     dockerignore = _ler_repo(".dockerignore")
     assert ".env" in dockerignore

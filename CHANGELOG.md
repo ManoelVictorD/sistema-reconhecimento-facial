@@ -65,6 +65,11 @@ Versões: P0 = fundação (2026-12-05), P1 = este lançamento (2026-12-06).
 
 - Semgrep no CI: o teste de byte-identidade do `tokens.css` usava
   SHA-1 (regra `insecure-hash-algorithm-sha1`); agora usa SHA-256.
+- Build Docker: o `pip install` do dlib falhava em ~50 s porque o
+  ambiente isolado de build instalava o cmake 4.x do PyPI e o
+  pybind11 antigo do dlib 19.24.2 exige `cmake_minimum_required < 3.5`
+  (removido no CMake 4.x). O Dockerfile agora usa
+  `--no-build-isolation` com o cmake 3.25.1 do apt (CI run 47642707207).
 
 ## [1.0.0] — 2026-12-05 (P0 — fundação)
 
