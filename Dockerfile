@@ -58,16 +58,19 @@ COPY requirements.txt .
 # 26.x lista ali o setuptools 70.3.0 (dependência de build do próprio
 # pip), e o Trivy interpreta esse SBOM como pacotes instalados —
 # falso positivo CVE-2025-47273 (nenhum setuptools 70.3.0 existe na
-# imagem: o venv tem 80.9.0, pinado — ver requirements.txt — e a base
+# imagem: o venv tem 81.0.0, pinado — ver requirements.txt — e a base
 # 84.2.1 ou superior; verificado no trading).
 #
-# setuptools==80.9.0 (pinado — não atualizar para 82+): o
+# setuptools==81.0.0 (pinado — não atualizar para 82+): o
 # face-recognition-models 0.3.0 importa pkg_resources, removido no
-# setuptools 82. Com setuptools 84, `import face_recognition` falha e
-# o app não sobe. O pin também está no requirements.txt (dependência
-# de runtime); aqui ele garante que o dlib já compile com 80.9.0.
+# setuptools 82; 81.0.0 é a última versão com pkg_resources. Com
+# setuptools 84, `import face_recognition` falha e o app não sobe. O
+# 81.0.0 também vendora jaraco.context 6.1.0 e wheel 0.46.3 (o 80.9.0
+# vendorava 5.3.0/0.45.1, com CVE-2026-23949 e CVE-2026-24049 — Trivy
+# 2026-12-06). O pin também está no requirements.txt (dependência de
+# runtime); aqui ele garante que o dlib já compile com 81.0.0.
 RUN python -m venv /opt/venv \
-    && /opt/venv/bin/pip install --upgrade pip "setuptools==80.9.0" wheel \
+    && /opt/venv/bin/pip install --upgrade pip "setuptools==81.0.0" wheel \
     && /opt/venv/bin/pip install --no-build-isolation -r requirements.txt \
     && rm -f /opt/venv/lib/python3.11/site-packages/pip/_vendor/bom.cdx.json
 

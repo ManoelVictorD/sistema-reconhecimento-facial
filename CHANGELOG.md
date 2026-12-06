@@ -81,8 +81,12 @@ Versões: P0 = fundação (2026-12-05), P1 = este lançamento (2026-12-06).
 - Import do face_recognition quebrado em venv novo (bug latente, fora
   do Pillow): o face-recognition-models 0.3.0 importa pkg_resources,
   removido no setuptools 82 — com setuptools 84, o app nem sobe
-  (nem no Docker). setuptools pinado em 80.9.0 (último 80.x; o próprio
-  setuptools recomenda pinar <81 para quem usa pkg_resources).
+  (nem no Docker). setuptools pinado em 81.0.0 (última versão COM
+  pkg_resources; o 80.9.0 inicial vendorava jaraco.context 5.3.0 e
+  wheel 0.45.1 vulneráveis — CVE-2026-23949 e CVE-2026-24049, 2 HIGH
+  no Trivy; o 81.0.0 vendora 6.1.0 e 0.46.3, corrigidas). wheel com
+  piso >=0.46.2 no requirements.txt. O 81.0.0 emite um aviso de
+  deprecação do pkg_resources no log — só aviso, não erro.
 
 ## [1.0.0] — 2026-12-05 (P0 — fundação)
 

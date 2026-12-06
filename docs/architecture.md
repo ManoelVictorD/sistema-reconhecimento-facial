@@ -42,7 +42,7 @@ as evoluções possíveis estão marcadas como tal na §5.
   C++; não é instalável de forma prática em CI — por isso os testes
   usam stubs (ver `tests/conftest.py`). E o `face_recognition_models`
   0.3.0 importa `pkg_resources`, removido no setuptools 82: o
-  setuptools está pinado em 80.9.0 no `requirements.txt` (sem o pin,
+  setuptools está pinado em 81.0.0 no `requirements.txt` (sem o pin,
   `import face_recognition` falha e o app não sobe).
 - **Biometria é dado pessoal sensível (LGPD, art. 11)** — ver §4.3.
   Isso condiciona armazenamento, exposição e exclusão.

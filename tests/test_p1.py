@@ -422,6 +422,9 @@ def test_setuptools_pinado_para_pkg_resources():
     # face-recognition-models 0.3.0 importa pkg_resources, removido no
     # setuptools 82: sem o pin, `import face_recognition` falha em venv
     # novo e o app não sobe (validado com smoke real dlib, 2026-12-06).
-    assert "setuptools==80.9.0" in req
+    # 81.0.0 é a última versão com pkg_resources e vendora jaraco.context
+    # 6.1.0 + wheel 0.46.3 (corrige CVE-2026-23949 e CVE-2026-24049).
+    assert "setuptools==81.0.0" in req
+    assert "wheel>=0.46.2" in req
     dockerfile = _ler_repo("Dockerfile")
-    assert 'setuptools==80.9.0' in dockerfile
+    assert 'setuptools==81.0.0' in dockerfile
