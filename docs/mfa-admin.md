@@ -10,14 +10,14 @@ Microsoft Authenticator, Authy e similares). Implementado em
 ```bash
 # 1. Gere o segredo (base32) — rode LOCALMENTE, nunca num chat/servidor:
 python -c "import pyotp; print(pyotp.random_base32())"
-# exemplo de saída: JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP
 
-# 2. Coloque no .env (nunca commite o .env):
-ADMIN_TOTP_SECRET=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP
+# 2. Coloque o valor gerado no .env (nunca commite o .env):
+ADMIN_TOTP_SECRET=<segredo-base32-gerado>
 
-# 3. Cadastre no aplicativo autenticador. URI de provisionamento:
-python -c "import pyotp; print(pyotp.TOTP('JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP').provisioning_uri('admin', issuer_name='Reconhecimento Facial'))"
-# otpauth://totp/admin?secret=...&issuer=Reconhecimento%20Facial
+# 3. Cadastre no aplicativo autenticador. URI de provisionamento
+# (troque <segredo-base32-gerado> pelo valor gerado no passo 1):
+python -c "import pyotp; print(pyotp.TOTP('<segredo-base32-gerado>').provisioning_uri('admin', issuer_name='Reconhecimento Facial'))"
+# otpauth://totp/admin?secret=<segredo-base32-gerado>&issuer=Reconhecimento%20Facial
 ```
 
 Com o segredo no `.env`, o login passa a ter duas etapas: senha
