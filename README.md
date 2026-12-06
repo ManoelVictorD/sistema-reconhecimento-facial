@@ -14,10 +14,16 @@ logs de acesso.
 
 - Cadastro facial com validação de imagem (um único rosto, foto frontal)
 - Verificação biométrica por upload de imagem
-- Painel administrativo protegido por login (JWT + hash de senha)
-- Logs de acesso com paginação
-- Remoção de usuários cadastrados
+- Painel administrativo protegido por login (JWT + hash de senha) com
+  segundo fator TOTP (código de 6 dígitos) — ver `docs/mfa-admin.md`
+- Logs de acesso com paginação e retenção de 180 dias
+- Remoção de usuários cadastrados (o encoding é excluído na hora)
 - Proteção CSRF em todos os formulários
+- CSP e security headers (Flask-Talisman)
+- Rate limiting persistente em SQLite (sobrevive a reinícios; vale
+  para múltiplos workers)
+- Endpoint de health-check (`GET /health` → `{"status": "ok"}`)
+- Logs estruturados em JSON
 - Limpeza automática de uploads temporários
 
 ## Tecnologias
@@ -25,8 +31,10 @@ logs de acesso.
 - **Backend:** Python, Flask, SQLite
 - **Reconhecimento Facial:** face_recognition (Dlib)
 - **Processamento de Imagem:** Pillow, NumPy
-- **Autenticação:** PyJWT, Werkzeug (hash de senha)
-- **Segurança:** Flask-WTF (CSRF), Python-Decouple (configuração por ambiente)
+- **Autenticação:** PyJWT, Werkzeug (hash de senha), pyotp (MFA TOTP)
+- **Segurança:** Flask-WTF (CSRF), Python-Decouple (configuração por ambiente),
+  Flask-Talisman (CSP/security headers), Flask-Limiter + SQLite (rate limiting persistente)
+- **Implantação:** Docker (multi-stage, usuário não-root), gunicorn
 - **Frontend:** HTML, CSS, JavaScript
 
 ## Arquitetura
@@ -37,11 +45,16 @@ sistema-reconhecimento-facial/
 ├── models.py          # Persistência SQLite (usuários e logs de acesso)
 ├── routes.py          # Rotas: cadastro, acesso, login admin, painel e logs
 ├── utils.py           # Logs, validação e processamento de imagem
+├── limiter_storage.py # Backend SQLite do Flask-Limiter (storage próprio)
+├── Dockerfile         # Imagem multi-stage (dlib, não-root, gunicorn)
 ├── requirements.txt   # Dependências com versões fixas
 ├── .env.example       # Modelo das variáveis de ambiente
+├── docs/              # architecture, threat-model, privacidade-lgpd, mfa-admin
 ├── templates/         # Páginas HTML (Jinja2)
 └── static/
     ├── css/style.css  # Design system
+    ├── css/tokens.css # Tokens de design (byte-idêntico ao do meu-portfolio)
+    ├── css/pico.min.css # Pico.css v2.1.1 (admin, vendido localmente)
     └── js/script.js   # Interações do frontend
 ```
 
@@ -54,8 +67,24 @@ Fluxo:
    com os cadastrados (tolerância 0,6) e, em caso de correspondência, uma
    sessão é criada e o painel do usuário é exibido.
 3. **Administração** (`/admin_login`): login com usuário e senha (hash
-   verificado com Werkzeug); emite um token JWT de 30 minutos para acessar
-   `/listar_usuarios`, `/remover_usuario` e `/visualizar_logs`.
+   verificado com Werkzeug); com `ADMIN_TOTP_SECRET` configurado, pede
+   o código de 6 dígitos do autenticador (`/admin_mfa`); emite um
+   token JWT de 30 minutos para acessar `/listar_usuarios`,
+   `/remover_usuario` e `/visualizar_logs`.
+
+### Com Docker
+
+```bash
+docker build -t sistema-reconhecimento-facial .
+docker run --rm -p 5001:5001 --env-file .env \
+  -v facial-data:/app/instance \
+  sistema-reconhecimento-facial
+```
+
+A imagem roda como usuário não-root (`facial`) com 2 workers gunicorn
+e health-check no `/health`. O volume `facial-data` persiste o banco
+(`instance/`) entre execuções — sem ele, os cadastros se perdem a cada
+container novo.
 
 ## Como Executar
 
@@ -103,10 +132,14 @@ Acesse http://127.0.0.1:5001 — a página inicial é a verificação biométric
 | --- | --- | --- |
 | `SECRET_KEY` | Recomendada* | Chave da sessão Flask (gere com `secrets.token_hex(32)`) |
 | `JWT_SECRET_KEY` | Recomendada* | Chave de assinatura dos tokens JWT do admin |
+| `ADMIN_TOTP_SECRET` | Não | Segredo base32 do MFA TOTP do admin — sem ele, o login é só senha (com aviso no log); ver `docs/mfa-admin.md` |
 | `ADMIN_USERNAME` | Não (padrão: `admin`) | Usuário do login administrativo |
 | `ADMIN_PASSWORD_HASH` | Sim | Hash Werkzeug da senha do admin — sem ele, o login admin fica desabilitado |
 | `FLASK_DEBUG` | Não (padrão: `False`) | Ativa o modo debug — nunca em produção |
 | `SESSION_COOKIE_SECURE` | Não (padrão: `False`) | Defina `True` quando servir por HTTPS |
+| `TALISMAN_FORCE_HTTPS` | Não (padrão: `False`) | Força HTTPS nos headers do Talisman — `True` em produção |
+| `LOG_LEVEL` | Não (padrão: `INFO`) | Nível dos logs JSON (`DEBUG`, `INFO`, `WARNING`, `ERROR`) |
+| `RATELIMIT_STORAGE_URI` | Não (padrão: `sqlite://instance/limiter.db`) | Backend do rate limiting — `sqlite://<caminho>` (padrão) ou `redis://...` |
 | `TRUSTED_PROXIES` | Não (padrão: `0`) | Nº de proxies reversos confiáveis na cadeia — só atrás de proxy confiável (ver Segurança) |
 
 \* Sem `SECRET_KEY`/`JWT_SECRET_KEY` definidas, a aplicação gera chaves
@@ -121,12 +154,19 @@ locais. (Tornar as chaves obrigatórias — fail-closed quando
   em variáveis de ambiente; nenhum segredo está no código.
 - A senha do administrador é verificada por hash (Werkzeug) — nunca em texto claro.
 - Login administrativo com bloqueio temporário após 5 tentativas inválidas
-  **por IP, em memória**: o contador zera a cada reinício e não funciona
-  com múltiplos workers. Atrás de um proxy reverso confiável, configure
-  `TRUSTED_PROXIES` com o nº de proxies na cadeia para que o
-  `request.remote_addr` seja o IP real do cliente (sem isso, o bloqueio
-  passa a ser global); para produção, migre para Flask-Limiter com
-  backend persistente.
+  por IP (segunda camada, em memória) **e** rate limiting persistente
+  em SQLite via Flask-Limiter (5/min no login, 20/min em cadastro/acesso):
+  o bloqueio sobrevive a reinícios e vale para os 2 workers do gunicorn.
+  Atrás de um proxy reverso confiável, configure `TRUSTED_PROXIES` com
+  o nº de proxies na cadeia para que o `request.remote_addr` seja o IP
+  real do cliente (sem isso, o bloqueio passa a ser global).
+- Segundo fator TOTP no login admin (código de 6 dígitos, 30 s) quando
+  `ADMIN_TOTP_SECRET` está configurado — ver `docs/mfa-admin.md`.
+- CSP e security headers via Flask-Talisman (`default-src 'self'`,
+  `frame-ancestors 'none'`).
+- Retenção: logs de acesso por 180 dias; encodings excluídos na hora
+  na remoção do usuário; uploads temporários por no máximo 1 h — ver
+  `docs/privacidade-lgpd.md`.
 - Uploads aceitam apenas JPG/PNG, com validação do conteúdo da imagem,
   limite de 50 megapixels (proteção contra bomba de descompressão),
   nome de arquivo gerado (UUID) e exclusão após o processamento — inclusive
@@ -136,6 +176,17 @@ locais. (Tornar as chaves obrigatórias — fail-closed quando
   `SameSite=Lax`.
 - Redirecionamento após o login restrito a URLs internas (proteção contra
   open redirect).
+
+## Documentação
+
+- [Arquitetura](docs/architecture.md) — como o sistema é hoje.
+- [Modelo de ameaça](docs/threat-model.md) — STRIDE, com mitigações e
+  riscos residuais.
+- [Privacidade e LGPD](docs/privacidade-lgpd.md) — bases legais,
+  direitos do titular e retenção/exclusão.
+- [MFA do admin](docs/mfa-admin.md) — configuração do TOTP.
+- [CHANGELOG](CHANGELOG.md) — o que mudou por versão.
+- [CONTRIBUTING](CONTRIBUTING.md) — como contribuir.
 
 ## Licença
 

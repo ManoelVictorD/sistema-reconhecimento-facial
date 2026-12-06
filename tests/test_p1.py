@@ -380,3 +380,34 @@ def test_ci_tem_trivy_e_sbom():
     assert "upload-artifact" in ci
     assert 'exit-code: "1"' in ci
     assert "sbom.cyclonedx.json" in ci
+
+
+def test_docs_p1_existem_e_cobrem_o_escopo():
+    docs = {
+        "docs/threat-model.md": ["STRIDE", "biometria", "LGPD", "liveness"],
+        "docs/privacidade-lgpd.md": ["art. 11", "180", "consentimento", "elimina"],
+        "docs/mfa-admin.md": ["TOTP", "ADMIN_TOTP_SECRET", "provisioning_uri"],
+        "CONTRIBUTING.md": ["pytest", "bandit", "segredo"],
+        "CHANGELOG.md": ["1.1.0", "Flask-Limiter", "Trivy", "SBOM"],
+    }
+    for caminho, termos in docs.items():
+        texto = _ler_repo(caminho)
+        assert texto.strip(), f"{caminho} vazio"
+        for termo in termos:
+            assert termo in texto, f"{caminho} sem {termo!r}"
+
+
+def test_readme_documenta_p1():
+    readme = _ler_repo("README.md")
+    for termo in [
+        "ADMIN_TOTP_SECRET",
+        "RATELIMIT_STORAGE_URI",
+        "TALISMAN_FORCE_HTTPS",
+        "LOG_LEVEL",
+        "Docker",
+        "docs/threat-model.md",
+        "docs/privacidade-lgpd.md",
+        "docs/mfa-admin.md",
+        "180 dias",
+    ]:
+        assert termo in readme, f"README sem {termo!r}"

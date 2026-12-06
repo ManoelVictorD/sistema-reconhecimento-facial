@@ -14,7 +14,7 @@ as evoluções possíveis estão marcadas como tal na §5.
 |---|-------------|------|-----------|
 | UC1 | Cadastrar usuário | Visitante | Envia nome + foto frontal; o sistema extrai o encoding facial (128 floats) e o grava no banco. |
 | UC2 | Acessar por biometria | Usuário cadastrado | Envia uma foto; o sistema compara o encoding com os cadastrados e, havendo match, cria uma sessão de usuário e abre o dashboard. |
-| UC3 | Login administrativo | Admin | Usuário + senha (hash via variável de ambiente); recebe um JWT de 30 min na sessão. |
+| UC3 | Login administrativo | Admin | Usuário + senha (hash via variável de ambiente); com `ADMIN_TOTP_SECRET`, pede o código TOTP de 6 dígitos (`/admin_mfa`); recebe um JWT de 30 min na sessão. |
 | UC4 | Listar usuários | Admin | Vê id, nome e data de cadastro — **nunca** o encoding. |
 | UC5 | Remover usuário | Admin | Apaga o cadastro (e, com ele, o encoding armazenado). |
 | UC6 | Visualizar logs | Admin | Consulta `logs_acesso` com paginação (10 por página). |
@@ -22,9 +22,11 @@ as evoluções possíveis estão marcadas como tal na §5.
 
 ### Restrições (reais, não aspiracionais)
 
-- **Monólito Flask de processo único**, sem workers: o rate limiting do
-  login vive em memória (`routes.py: _tentativas_login`) e é zerado a
-  cada reinício; não funciona com múltiplos workers.
+- **Monólito Flask; 2 workers gunicorn no Docker**: o rate limiting do
+  login é persistente em SQLite (`limiter_storage.py`, `instance/limiter.db`)
+  e vale para os 2 workers; o contador em memória (`routes.py:
+  _tentativas_login`) segue como segunda camada (bloqueio após 5 falhas).
+  Rodando direto com `python app.py`, é processo único.
 - **SQLite** (`instance/banco_de_dados.db`): um arquivo, um escritor
   por vez; adequado ao uso local/demonstração.
 - **Upload de foto, não câmera ao vivo**: o reconhecimento é feito
@@ -276,7 +278,12 @@ POST /acesso (foto)
 | Sem path traversal / colisão | Nomes UUID | `utils.py` |
 | Foto temporária nunca persiste | `finally` + remoção na validação (F1) + limpeza por idade | `routes.py`, `app.py` |
 | Sem open redirect | `_redirecionamento_interno_seguro` | `routes.py` |
-| Brute force no login | 5 tentativas → bloqueio 5 min por IP | `routes.py` |
+| Brute force no login | 5 tentativas → bloqueio 5 min por IP (segunda camada, em memória) + Flask-Limiter persistente em SQLite (5/min no login; 20/min em cadastro/acesso) | `routes.py`, `limiter_storage.py` |
+| Segundo fator (MFA) | TOTP 6 dígitos, janela de 30 s, quando `ADMIN_TOTP_SECRET` está configurado (`/admin_mfa`); sem ele, login só com senha + aviso no log | `routes.py`, `docs/mfa-admin.md` |
+| CSP / security headers | Flask-Talisman (`default-src 'self'`, `frame-ancestors 'none'`; `force_https` por env) | `app.py` |
+| Health-check | `GET /health` → `{"status": "ok"}`, sem auth e fora do rate limiting | `routes.py` |
+| Logs estruturados | Uma linha JSON por evento (acesso com método/caminho/status/duração) | `app.py` |
+| Retenção de logs | 180 dias (`RETENCAO_LOGS_DIAS`); purge na limpeza periódica | `models.py`, `app.py` |
 | Sem enumeração por timing | `compare_digest` + hash dummy sempre verificado | `routes.py` |
 | Sessão | `HttpOnly`, `SameSite=Lax`, `Secure` opcional, rotação no login, 30 min | `app.py`, `routes.py` |
 | CSRF | `CSRFProtect` em todos os forms | `app.py` |
@@ -285,8 +292,8 @@ POST /acesso (foto)
 
 **Limitações conhecidas (não corrigidas aqui, documentadas):**
 JWT sem revogação (token roubado vale até expirar, 30 min);
-rate limiting em memória (zerado a cada restart, sem múltiplos
-workers); a senha padrão antiga do admin e os fallbacks fixos antigos
+MFA opcional (sem `ADMIN_TOTP_SECRET`, o login é só senha);
+a senha padrão antiga do admin e os fallbacks fixos antigos
 de `SECRET_KEY`/`JWT_SECRET_KEY` chegaram a ser commitados, mas o
 histórico foi reescrito e o force-push executado em 2026-12-05 — os
 valores antigos seguem comprometidos e **nunca devem ser
@@ -305,13 +312,13 @@ O encoding facial é dado biométrico e, portanto, dado pessoal
   logs nem para o browser; só `id`/`nome`/`data_cadastro` chegam
   ao painel.
 - **Exclusão**: remover o usuário apaga a linha — e com ela o
-  encoding. (Os logs mantêm apenas nome e metadados do evento.)
-- **Base legal e consentimento**: o sistema, como está, não coleta
-  nem registra consentimento, não tem política de retenção nem
-  canal para o titular exercer direitos (acesso, eliminação,
-  revogação). Isso é responsabilidade de quem opera o sistema —
-  não há código que resolva; ver `README.md` (§ Segurança e LGPD)
-  e `SECURITY.md`.
+  encoding — imediatamente, sem prazo residual. (Os logs mantêm
+  apenas nome e metadados do evento, por 180 dias.)
+- **Base legal e consentimento**: a política de privacidade e os
+  prazos de retenção/exclusão estão em `docs/privacidade-lgpd.md`;
+  a base legal (em regra, consentimento, art. 11, I) e o canal para
+  o titular exercer direitos são responsabilidade de quem opera o
+  sistema — o sistema não coleta nem registra o consentimento.
 - **Segredos**: senhas e chaves vivem só em variáveis de ambiente
   (`.env`, ignorado pelo `.gitignore`); o `.env.example` traz só
   placeholders vazios.
@@ -326,9 +333,11 @@ O encoding facial é dado biométrico e, portanto, dado pessoal
   escopo atual.
 - **SQLite**: um escritor por vez; leituras concorrentes OK.
   Para multiusuário real, migrar para PostgreSQL.
-- **Processo único**: sem workers, sem fila; o upload e a
-  detecção bloqueiam o processo durante o processamento da
-  imagem. Para produção, separar o processamento (fila/worker)
+- **Processo único local; 2 workers no Docker**: rodando com
+  `python app.py`, não há workers nem fila — o upload e a detecção
+  bloqueiam o processo durante o processamento da imagem. No Docker
+  (gunicorn, 2 workers), o processamento continua síncrono por
+  requisição. Para produção, separar o processamento (fila/worker)
   e servir com WSGI real.
 - **Arquivos no disco local**: `fotos/` (temporários) e
   `instance/` são locais ao processo — não funcionam atrás de
@@ -345,15 +354,24 @@ O encoding facial é dado biométrico e, portanto, dado pessoal
 
 | Arquivo | Papel |
 |---|---|
-| `app.py` | Factory, config, segredos, cookies, CSRF, ProxyFix, limpeza, handlers 413/404 |
-| `routes.py` | Todas as rotas, auth admin, rate limiting, upload, matching |
-| `models.py` | SQLite: schema, conexões, `init_db` |
+| `app.py` | Factory, config, segredos, cookies, CSRF, ProxyFix, Talisman (CSP), logs JSON, limpeza, handlers 413/404 |
+| `routes.py` | Todas as rotas, auth admin, MFA TOTP, rate limiting, upload, matching, `/health` |
+| `models.py` | SQLite: schema, conexões, `init_db`, retenção de logs (180 dias) |
 | `utils.py` | Logs, validação de imagem, resize, nomes UUID |
-| `templates/*.html` | Jinja: base, acesso, cadastro, admin_login, admin_usuarios, logs, dashboard |
+| `limiter_storage.py` | Backend SQLite do Flask-Limiter (storage próprio, esquema `sqlite`) |
+| `Dockerfile` | Imagem multi-stage (dlib, não-root `facial`, gunicorn 2 workers, HEALTHCHECK) |
+| `templates/*.html` | Jinja: base, acesso, cadastro, admin_login, admin_mfa, admin_usuarios, logs, dashboard |
 | `static/css/style.css`, `static/js/script.js` | Estilo e comportamento do front |
-| `requirements.txt` | Deps pinadas (Flask 3.0.3, face-recognition 1.3.0, dlib 19.24.2, …) |
+| `static/css/tokens.css` | Tokens de design (byte-idêntico ao do meu-portfolio) |
+| `static/css/pico.min.css` | Pico.css v2.1.1 classless (admin, vendido localmente, sem CDN) |
+| `requirements.txt` | Deps pinadas (Flask 3.1.3, face-recognition 1.3.0, dlib 19.24.2, …) |
 | `.env.example` | Modelo das variáveis de ambiente (só placeholders) |
-| `tests/` | Suite pytest: 43 de fumaça + 46 de re-teste (stubs, sem dlib) |
+| `tests/` | Suite pytest: 78 de base (43 de fumaça + 35 de re-teste) + 24 do P1 (stubs, sem dlib) |
 | `docs/architecture.md` | Este documento |
+| `docs/threat-model.md` | Modelo de ameaça (STRIDE) |
+| `docs/privacidade-lgpd.md` | Política de privacidade LGPD e retenção/exclusão |
+| `docs/mfa-admin.md` | Configuração do MFA TOTP do admin |
+| `CHANGELOG.md` | O que mudou, por versão |
+| `CONTRIBUTING.md` | Como contribuir |
 | `SECURITY.md` | Política de segurança e reporte de vulnerabilidades |
 | `AUDIT-FIX-REPORT.md` | Auditoria e correções de 2026-12-05 (não commitado — fora do push) |

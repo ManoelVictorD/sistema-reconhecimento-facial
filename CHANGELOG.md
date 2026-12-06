@@ -1,0 +1,82 @@
+# Changelog — Sistema de Reconhecimento Facial
+
+Formato inspirado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
+Versões: P0 = fundação (2026-12-05), P1 = este lançamento (2026-12-06).
+
+## [1.1.0] — 2026-12-06 (P1)
+
+### Adicionado
+
+- **Dockerfile** multi-stage (builder com CMake + C++ para o dlib;
+  runtime não-root `facial`, uid 10001; gunicorn com 2 workers;
+  HEALTHCHECK no `/health`) + `.dockerignore` — ver `Dockerfile`.
+- **Trivy no CI** (varredura da imagem Docker; falha com HIGH/CRITICAL
+  corrigível) e **SBOM CycloneDX como artefato de CI** (job `sbom`,
+  não falha por vulnerabilidade) — igual ao trading.
+- **CSP / security headers** com Flask-Talisman (CSP com `default-src
+  'self'`, `frame-ancestors 'none'`; `force_https` por env).
+- **Flask-Limiter com backend persistente em SQLite**
+  (`limiter_storage.py`, esquema `sqlite` próprio — o `limits` só traz
+  memory/Redis/Memcached/MongoDB): o bloqueio de login sobrevive a
+  reinícios e vale para os 2 workers. Limites: 5/min no login admin,
+  20/min em cadastro/acesso, 30/min na remoção, padrão 200/dia e
+  50/h por rota. O contador em memória segue como segunda camada.
+- **Endpoint de health-check** `GET /health` → `{"status": "ok"}`
+  (sem autenticação, fora do rate limiting).
+- **Logs estruturados em JSON** (uma linha por evento; log de acesso
+  com método, caminho, status e duração em ms) — nível por `LOG_LEVEL`.
+- **MFA TOTP para o admin** (`pyotp`, código de 6 dígitos, janela de
+  30 s): com `ADMIN_TOTP_SECRET` no `.env`, o login tem duas etapas
+  (`/admin_login` → `/admin_mfa`); sem ele, o login segue direto com
+  aviso no log. Guia em `docs/mfa-admin.md`.
+- **Modelo de ameaça biométrico** (`docs/threat-model.md`, STRIDE) e
+  **política de privacidade LGPD** (`docs/privacidade-lgpd.md`, arts.
+  5, 11, 18 — com prazos de retenção/exclusão).
+- **Política de retenção/exclusão**: logs de acesso por 180 dias
+  (`models.py: RETENCAO_LOGS_DIAS`, `purgar_logs_antigos()` na
+  limpeza periódica); encodings excluídos imediatamente na remoção
+  do usuário; uploads temporários por no máximo 1 h.
+- **Acessibilidade nos templates**: `autocomplete` (name, username,
+  current-password, one-time-code), `th scope="col"` + `<caption>`
+  nas tabelas, `aria-label` no botão de remover, `role="alert"` nas
+  mensagens, landmark `<main>` + link "Pular para o conteúdo".
+- **tokens.css** compartilhado (byte-idêntico ao do meu-portfolio e
+  do site-lafaiat, blob `caf19e3`) + **ícones Lucide (ISC) em SVG
+  inline** nos templates + **Pico.css v2.1.1 (MIT, classless) vendido
+  localmente** em `static/css/pico.min.css` para as páginas do admin
+  (nada de CDN externo).
+- `CONTRIBUTING.md` e este `CHANGELOG.md`.
+- 24 testes novos (`tests/test_p1.py`): saúde, CSP, Limiter, MFA,
+  retenção, storage SQLite, a11y, tokens/Pico/Lucide, Dockerfile/CI.
+
+### Alterado
+
+- `requirements.txt`: Flask-Talisman 1.1.0, Flask-Limiter 4.1.1,
+  limits 5.8.0, pyotp 2.12.4, gunicorn 27.0.1 (todos pinados).
+- `.env.example`: novas variáveis (`ADMIN_TOTP_SECRET`,
+  `TALISMAN_FORCE_HTTPS`, `LOG_LEVEL`, `RATELIMIT_STORAGE_URI`).
+- `README.md` e `docs/architecture.md`: documentam o P1 (Docker,
+  Limiter persistente, MFA, retenção).
+- `tests/conftest.py`: stubs de `flask_talisman`, `flask_limiter`,
+  `pyotp` e `limits.storage.base` + `jsonify`/`after_request` no
+  stub do Flask.
+
+### Corrigido
+
+- Semgrep no CI: o teste de byte-identidade do `tokens.css` usava
+  SHA-1 (regra `insecure-hash-algorithm-sha1`); agora usa SHA-256.
+
+## [1.0.0] — 2026-12-05 (P0 — fundação)
+
+Estado anterior, verificado pela auditoria de 2026-12-06 §4:
+
+- Fundação: CI (pytest, Bandit, Semgrep, CodeQL, Gitleaks com
+  `fetch-depth: 0`), Dependabot, `SECURITY.md`, `docs/architecture.md`.
+- Segurança: CSRF ativo, senha do admin por hash (fail-closed),
+  comparação em tempo constante + hash dummy (F8), rotação de sessão
+  no login (F7), proteção contra open redirect, `ProxyFix` opcional,
+  validação de imagem (50 MP contra bomba de descompressão), handler
+  413, `hmac.compare_digest`, sem `eval`.
+- Correções F1–F11 da reformulação (ver `docs/architecture.md`).
+- Histórico purgado de segredos (3 marcadores `***REMOVED***`).
+- Testes: 43 de fumaça + 35 de re-teste (78 funções).

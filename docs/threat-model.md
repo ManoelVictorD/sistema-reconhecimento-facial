@@ -1,0 +1,113 @@
+# Modelo de ameaça — Sistema de Reconhecimento Facial
+
+Modelo de ameaça do sistema, feito com a metodologia **STRIDE**
+(a mesma usada pelo [Threat Dragon](https://threatdragon.org/)):
+para cada categoria, as ameaças relevantes a um sistema que guarda
+**vetores faciais (biometria, dado pessoal sensível — LGPD, art. 11)**,
+as mitigações que já existem no código e os riscos residuais.
+
+> Escopo: o monólito Flask deste repositório (cadastro por upload,
+> acesso biométrico, painel admin, SQLite local). Fora de escopo:
+> hospedagem/produção (WSGI, proxy reverso, TLS — decisão de
+> implantação), câmera ao vivo (o sistema é por upload de foto) e
+> o modelo `dlib_face_recognition_resnet_model_v1.dat` em si
+> (o dlib é dependência; ataques ao modelo fogem deste documento).
+
+Última revisão: 2026-12-06 (P1).
+
+## 1. Ativos (o que precisa ser protegido)
+
+| # | Ativo | Sensibilidade | Onde vive |
+|---|-------|---------------|-----------|
+| A1 | Vetores faciais (encodings, 128 floats) | **Alta — biometria, LGPD art. 11** | `usuarios.encoding_rosto` (SQLite) |
+| A2 | Fotos enviadas (upload temporário) | Alta — imagem do rosto | `fotos/` (temporário, até 1 h) |
+| A3 | Credenciais do admin (usuário + hash da senha) | Alta | `.env` (nunca commitado) |
+| A4 | Segredo TOTP do admin (`ADMIN_TOTP_SECRET`) | Alta | `.env` (nunca commitado) |
+| A5 | Tokens JWT do admin (sessão, 30 min) | Média | Cookie de sessão (assinado) |
+| A6 | Logs de acesso (quem entrou, quando, de onde) | Média | `logs_acesso` (SQLite, 180 dias) |
+| A7 | Chaves `SECRET_KEY` / `JWT_SECRET_KEY` | Alta | `.env` (nunca commitado) |
+
+## 2. Fronteiras de confiança
+
+```
+Visitante (não autenticado) ──► /cadastro, /acesso (upload de foto)
+Usuário cadastrado ──► /dashboard (sessão biométrica, 30 min)
+Admin (senha + TOTP) ──► /listar_usuarios, /remover_usuario, /visualizar_logs
+Processo Flask ──► SQLite (instance/), fotos/ (temporário)
+```
+
+O atacante modelo é um visitante remoto sem credenciais, com acesso
+à rede (HTTP) e à capacidade de enviar arquivos. O admin é confiável
+(deve proteger suas credenciais e o `.env`); o operador da máquina é
+o controlador dos dados (LGPD).
+
+## 3. Ameaças (STRIDE) e mitigações
+
+### S — Spoofing (falsificação de identidade)
+
+| # | Ameaça | Mitigação (código) | Residual |
+|---|--------|---------------------|----------|
+| S1 | Foto de outra pessoa (impressa, tela) para passar no `/acesso` | **Nenhuma**: o sistema é por upload de foto, sem prova de vida (liveness). A tolerância é 0,6 (`routes.py: TOLERANCIA_RECONHECIMENTO`). | **Alto e conhecido**: o sistema NÃO distingue foto de rosto vivo. Uso restrito a ambiente controlado; prova de vida é evolução futura, não promessa atual. |
+| S2 | Roubo da senha do admin | Hash Werkzeug + comparação em tempo constante + hash dummy (F8); bloqueio após 5 tentativas; segundo fator TOTP (`routes.py: admin_mfa`, `docs/mfa-admin.md`). | Médio: depende da força da senha e do TOTP configurado. Sem `ADMIN_TOTP_SECRET`, o login é só senha (com aviso no log). |
+| S3 | Roubo do JWT da sessão admin | JWT com expiração de 30 min; sessão rotacionada no login (F7); cookie `HttpOnly` + `SameSite=Lax` (+ `Secure` com HTTPS). | Baixo: janela de 30 min sem revogação imediata (decisão pendente — ver §4). |
+| S4 | Sessão de usuário comum reutilizada como admin | `session.clear()` no login admin; acesso biométrico limpa `jwt_token` (F7). | Baixo. |
+
+### T — Tampering (adulteração)
+
+| # | Ameaça | Mitigação (código) | Residual |
+|---|--------|---------------------|----------|
+| T1 | Upload malicioso (script, bomba de descompressão, path traversal) | Extensão permitida + validação do conteúdo (`utils.py: validar_imagem`); `MAX_IMAGE_PIXELS = 50_000_000`; nome UUID (`nome_arquivo_seguro`); limite de 16 MB; exclusão após o processamento (inclusive se inválido). | Baixo. |
+| T2 | Alteração do banco (encodings, logs) por acesso ao arquivo | O SQLite vive em `instance/` (fora do versionamento e da imagem Docker sem volume); o acesso ao arquivo é do operador. | Médio: sem criptografia em repouso — quem lê o arquivo lê os encodings. Mitigação futura: criptografia do banco ou volume cifrado. |
+| T3 | CSRF (ex.: remover usuário via link malicioso) | `CSRFProtect` + `{{ csrf_token() }}` em todos os formulários. | Baixo. |
+
+### R — Repudiation (negação de autoria)
+
+| # | Ameaça | Mitigação (código) | Residual |
+|---|--------|---------------------|----------|
+| R1 | Admin nega ter removido um usuário / usuário nega um acesso | `logs_acesso` com operação, status, detalhes, IP e data/hora (`utils.py: registrar_log`); logs estruturados em JSON no stdout (`app.py: _FormatadorJson`). | Baixo: os logs são apagados após 180 dias (retenção — ver `docs/privacidade-lgpd.md`). |
+
+### I — Information Disclosure (vazamento)
+
+| # | Ameaça | Mitigação (código) | Residual |
+|---|--------|---------------------|----------|
+| I1 | Vazamento dos encodings (A1) | Nunca expostos nas respostas (o painel lista id/nome/data apenas); sem `eval`; acesso ao painel exige JWT. | Médio: sem criptografia em repouso (ver T2). |
+| I2 | Vazamento de segredos no histórico do Git | Gitleaks no CI (`fetch-depth: 0`); `.env` no `.gitignore`; `.env.example` só com placeholders. Histórico já purgado em 2025 (ver auditoria 2026-12-06 §4). | Baixo (as chaves antigas seguem comprometidas e nunca devem ser reutilizadas). |
+| I3 | Enumeração de usuários (o tempo de resposta revela se o usuário existe) | Comparação em tempo constante + hash sempre verificado (F8). | Baixo. |
+| I4 | Vazamento de versão/stack nos headers | CSP + security headers via Flask-Talisman (`app.py`); `X-Powered-By` não é enviado pelo Flask. | Baixo. |
+| I5 | Logs com dado biométrico | Os logs registram nomes e operações, nunca encodings nem fotos. | Baixo. |
+
+### D — Denial of Service (negação de serviço)
+
+| # | Ameaça | Mitigação (código) | Residual |
+|---|--------|---------------------|----------|
+| D1 | Força bruta no login admin | Flask-Limiter com backend SQLite persistente (5/min no POST de login; `routes.py`, `limiter_storage.py`) + bloqueio em memória após 5 falhas (segunda camada). Sobrevive a reinícios e vale para os 2 workers do gunicorn. | Baixo. |
+| D2 | Uploads gigantes / muitas requisições | `MAX_CONTENT_LENGTH` 16 MB; limites do Limiter (20/min em cadastro/acesso, padrão 200/dia e 50/h por rota). | Baixo. |
+| D3 | Bomba de descompressão (imagem que expande para gigapixels) | `MAX_IMAGE_PIXELS` + `img.verify()` antes do processamento. | Baixo. |
+
+### E — Elevation of Privilege (elevação de privilégio)
+
+| # | Ameaça | Mitigação (código) | Residual |
+|---|--------|---------------------|----------|
+| E1 | Open redirect após o login (levar o admin a site malicioso) | `_redirecionamento_interno_seguro` (só caminhos relativos, sem `//`, `\`, `%2F`/`%5C`). | Baixo. |
+| E2 | Acesso ao painel sem JWT (URL direta) | `login_required` em todas as rotas admin; JWT verificado (assinatura + `exp` + `user == "admin"`). | Baixo. |
+| E3 | Execução como root no container | Usuário não-root `facial` (uid 10001) no Dockerfile; sem shell de login. | Baixo. |
+
+## 4. Decisões pendentes (riscos aceitos, a decidir pelo responsável)
+
+1. **Revogação de JWT**: hoje o token continua válido por 30 min após o
+   logout (não há blocklist). Alternativa: blocklist imediata (mais
+   seguro, mais trabalho). Comportamento atual documentado; decidir
+   antes de expor o painel à internet.
+2. **Prova de vida (liveness)**: sem ela, uma foto basta para o acesso
+   (S1). Não prometer "antifraude" sem implementar liveness.
+3. **Criptografia em repouso** dos encodings (T2/I1): sem ela, quem tem
+   o arquivo do banco tem a biometria.
+4. **MFA obrigatório**: hoje o TOTP é opcional (sem `ADMIN_TOTP_SECRET`,
+   o login é só senha). Torná-lo obrigatório é decisão do responsável.
+
+## 5. Como este documento é mantido
+
+Toda mudança de segurança (nova rota, novo segredo, nova dependência,
+novo fluxo de dados) deve atualizar este arquivo na mesma PR. A
+varredura contínua é feita pelo CI (Bandit, Semgrep, CodeQL, Gitleaks,
+Trivy na imagem Docker) — ver `.github/workflows/ci.yml`.
