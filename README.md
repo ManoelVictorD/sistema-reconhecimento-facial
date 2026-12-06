@@ -191,3 +191,5 @@ locais. (Tornar as chaves obrigatórias — fail-closed quando
 ## Licença
 
 MIT — veja [LICENSE](LICENSE).
+
+<!-- Branch protection só-status-checks ativada em 2026-12-06 (decisão 6, camadas adicionais de segurança). -->
