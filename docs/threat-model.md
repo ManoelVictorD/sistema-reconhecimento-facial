@@ -13,7 +13,7 @@ as mitigações que já existem no código e os riscos residuais.
 > o modelo `dlib_face_recognition_resnet_model_v1.dat` em si
 > (o dlib é dependência; ataques ao modelo fogem deste documento).
 
-Última revisão: 2026-12-06 (P1).
+Última revisão: 2026-12-06 (P1 + P2 item 9 — exceção setuptools).
 
 ## 1. Ativos (o que precisa ser protegido)
 
@@ -105,7 +105,37 @@ o controlador dos dados (LGPD).
 4. **MFA obrigatório**: hoje o TOTP é opcional (sem `ADMIN_TOTP_SECRET`,
    o login é só senha). Torná-lo obrigatório é decisão do responsável.
 
-## 5. Como este documento é mantido
+## 5. Exceções aceitas (riscos aceitos com prazo)
+
+Toda exceção a um alerta de segurança segue a baseline (§5): item,
+motivo, risco aceito, gatilho de revisita e prazo máximo. Enquanto a
+exceção vigorar, o alerta correspondente fica dispensado no Dependabot
+com a justificativa registrada aqui.
+
+### E1 — setuptools 81.0.0 (Dependabot #76 e #77)
+
+- **Item:** `setuptools==81.0.0` — alertas Dependabot #76
+  (GHSA-h35f-9h28-mq5c, MEDIUM) e #77 (GHSA-xmj3-9gf7-h52w, LOW).
+- **Motivo:** pin obrigatório — o `face-recognition-models 0.3.0`
+  importa `pkg_resources`, removido no setuptools 82; 81.0.0 é a
+  ÚLTIMA versão com `pkg_resources`. Subir o setuptools quebra
+  `import face_recognition` e o app nem sobe (validado com smoke
+  real em 2026-12-06). Ver o comentário em `requirements.txt`.
+- **Risco aceito:** ambas as vulnerabilidades são específicas de
+  plataforma e de fase de build/instalação legacy —
+  GHSA-xmj3-9gf7-h52w é Windows-only (escape de path via
+  `namespace_packages.txt` na instalação legacy de wheel) e
+  GHSA-h35f-9h28-mq5c é macOS-only (bypass de exclusão em
+  `MANIFEST.in` via colisão de normalização Unicode NFC/NFD em
+  APFS/HFS+, em build de sdist). O app roda em Linux/Docker, onde
+  nenhuma das duas é explorável.
+- **Gatilho de revisita:** o `face-recognition-models` lançar versão
+  sem `pkg_resources`, ou o setuptools restaurar compatibilidade;
+  ou mudança do deploy para Windows/macOS.
+- **Prazo máximo:** reavaliar em 2026-12-31 (ou na próxima revisão
+  mensal da baseline).
+
+## 6. Como este documento é mantido
 
 Toda mudança de segurança (nova rota, novo segredo, nova dependência,
 novo fluxo de dados) deve atualizar este arquivo na mesma PR. A
