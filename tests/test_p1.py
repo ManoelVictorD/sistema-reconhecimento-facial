@@ -415,3 +415,13 @@ def test_readme_documenta_p1():
         "180 dias",
     ]:
         assert termo in readme, f"README sem {termo!r}"
+
+
+def test_setuptools_pinado_para_pkg_resources():
+    req = _ler_repo("requirements.txt")
+    # face-recognition-models 0.3.0 importa pkg_resources, removido no
+    # setuptools 82: sem o pin, `import face_recognition` falha em venv
+    # novo e o app não sobe (validado com smoke real dlib, 2026-12-06).
+    assert "setuptools==80.9.0" in req
+    dockerfile = _ler_repo("Dockerfile")
+    assert 'setuptools==80.9.0' in dockerfile

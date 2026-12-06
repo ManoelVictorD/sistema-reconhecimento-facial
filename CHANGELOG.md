@@ -73,7 +73,16 @@ Versões: P0 = fundação (2026-12-05), P1 = este lançamento (2026-12-06).
 - Trivy: 38 CVEs HIGH/CRITICAL no Pillow 10.4.0 (4 CRITICAL, ex.
   CVE-2026-112393, CVE-2026-112900 — RCE via Ghostscript; o app
   processa uploads de imagem não confiáveis, então o risco é direto).
-  Pillow atualizado para 13.0.0 (versão com as 38 correções).
+  Pillow atualizado para 13.0.0 (versão com as 38 correções). O upgrade
+  foi VALIDADO de verdade, não só pelos testes stub (o PR Dependabot #8
+  estava proibido por isso): smoke com dlib + face_recognition reais e
+  foto real de rosto — detecção, encoding de 128 floats, cadastro e
+  acesso com match, tudo OK com Pillow 13.0.0.
+- Import do face_recognition quebrado em venv novo (bug latente, fora
+  do Pillow): o face-recognition-models 0.3.0 importa pkg_resources,
+  removido no setuptools 82 — com setuptools 84, o app nem sobe
+  (nem no Docker). setuptools pinado em 80.9.0 (último 80.x; o próprio
+  setuptools recomenda pinar <81 para quem usa pkg_resources).
 
 ## [1.0.0] — 2026-12-05 (P0 — fundação)
 
