@@ -24,6 +24,18 @@
 # baixa que ele lista são todos em tests/ e esperados: asserts
 # (B101) e credenciais fictícias de teste (B105/B106, ex. "admin123"
 # no harness). Não são segredos reais nem código de produção.
+#
+# Trivy + SBOM (P1, 2026-12-06, igual ao trading): o job `trivy`
+# constrói a imagem Docker (multi-stage, non-root, base fixada por
+# digest — ver Dockerfile) e falha se houver vulnerabilidade CORRIGÍVEL
+# de severidade HIGH ou CRITICAL (ignore-unfixed: sem correção
+# disponível, não bloqueia). O build do dlib pode levar 10-20 min se
+# não houver wheel para a plataforma. O job `sbom` gera o SBOM
+# CycloneDX da mesma imagem e o publica como artefato do workflow
+# (retenção padrão do GitHub, 90 dias); ele NÃO falha por
+# vulnerabilidade — o bloqueio continua sendo o job `trivy`.
+# Exceções ao Trivy, quando necessárias, vão para o `.trivyignore`
+# com justificativa escrita e plano de saída (mesma regra do trading).
 
 name: CI
 
@@ -46,7 +58,7 @@ jobs:
           python-version: "3.11"
       - name: Instalar dependências leves dos testes
         run: pip install pytest pillow numpy
-      - name: Rodar a suíte (43 de fumaça + 46 de re-teste)
+      - name: Rodar a suíte (fumaça + re-teste + P1)
         run: python -m pytest tests/ -q
 
   bandit:
@@ -94,3 +106,38 @@ jobs:
       - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  trivy:
+    name: Trivy (varredura da imagem Docker)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build image
+        run: docker build -t sistema-reconhecimento-facial:ci .
+      - name: Trivy image scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: sistema-reconhecimento-facial:ci
+          format: table
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+  sbom:
+    name: SBOM (CycloneDX, artefato)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build image
+        run: docker build -t sistema-reconhecimento-facial:ci .
+      - name: Generate SBOM (CycloneDX)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: sistema-reconhecimento-facial:ci
+          format: cyclonedx
+          output: sbom.cyclonedx.json
+      - name: Upload SBOM artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: sbom-cyclonedx
+          path: sbom.cyclonedx.json

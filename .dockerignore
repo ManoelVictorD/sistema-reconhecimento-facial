@@ -1,0 +1,15 @@
+# .dockerignore — o que NÃO entra na imagem Docker.
+# Segredos e dados locais nunca vão para a imagem: o .env entra por
+# --env-file em runtime e o instance/ (banco + limiter.db) por volume.
+.env
+instance/
+fotos/
+.git
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+tests/
+docs/
+*.md
+.github/

@@ -342,3 +342,41 @@ def test_style_css_tem_regras_lucide_e_skip_link():
     assert ".file-label svg.lucide" in css
     assert ".skip-link" in css
     assert ".skip-link:focus" in css
+
+
+# ---------------------------------------------------------------------------
+# Dockerfile / CI (P1 — Trivy + SBOM)
+# ---------------------------------------------------------------------------
+def _ler_repo(caminho, binario=False):
+    import os
+
+    raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    modo = "rb" if binario else "r"
+    with open(os.path.join(raiz, caminho), modo, encoding=None if binario else "utf-8") as fh:
+        return fh.read()
+
+
+def test_dockerfile_multistage_nao_root():
+    import os
+
+    raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    dockerfile = _ler_repo("Dockerfile")
+    assert "AS builder" in dockerfile
+    assert "USER facial" in dockerfile
+    assert "USER root" not in dockerfile
+    assert "gunicorn" in dockerfile
+    assert "HEALTHCHECK" in dockerfile and "/health" in dockerfile
+    assert "cmake" in dockerfile.lower()  # build do dlib
+    assert os.path.exists(os.path.join(raiz, ".dockerignore"))
+    dockerignore = _ler_repo(".dockerignore")
+    assert ".env" in dockerignore
+    assert "instance/" in dockerignore
+
+
+def test_ci_tem_trivy_e_sbom():
+    ci = _ler_repo(".github/workflows/ci.yml")
+    assert "trivy" in ci.lower()
+    assert "cyclonedx" in ci
+    assert "upload-artifact" in ci
+    assert 'exit-code: "1"' in ci
+    assert "sbom.cyclonedx.json" in ci
