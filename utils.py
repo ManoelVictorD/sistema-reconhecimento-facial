@@ -45,6 +45,15 @@ def registrar_log(tipo_operacao, status, detalhes="", usuario_id=None, nome_usua
         print(f"Erro ao registrar log: {exc}")
 
 
+# Mapa extensão -> extensão (allowlist): a extensão do nome gerado vem
+# daqui — string constante, nunca do nome enviado pelo usuário. É o que
+# quebra o fluxo de dado do usuário até o caminho do arquivo (o CodeQL
+# reconhece o mapa como sanitizador de path injection): sem ele, a
+# extensão (texto do usuário) chegava ao os.path.join e ao foto.save.
+# Espelha ALLOWED_EXTENSIONS — mudar um, mudar o outro.
+_EXTENSAO_POR_NOME = {"jpg": "jpg", "jpeg": "jpeg", "png": "png"}
+
+
 def arquivo_permitido(filename: str) -> bool:
     """Verifica a extensão do arquivo enviado (defesa em profundidade)."""
     return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
@@ -56,7 +65,11 @@ def nome_arquivo_seguro(filename: str) -> str:
     O nome original do usuário nunca é reutilizado: evita colisões entre
     uploads e elimina qualquer tentativa de path traversal.
     """
-    extensao = filename.rsplit(".", 1)[1].lower() if "." in filename else "jpg"
+    extensao = _EXTENSAO_POR_NOME.get(
+        filename.rsplit(".", 1)[1].lower() if "." in filename else ""
+    )
+    if extensao is None:
+        raise ValueError("Formato não permitido.")
     return f"{uuid.uuid4().hex}.{extensao}"
 
 

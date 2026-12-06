@@ -445,8 +445,15 @@ def register_routes(app):
                 flash("Login bem-sucedido!", "success")
                 registrar_log("ACESSO", "SUCESSO", "Administrador autenticado")
                 # Proteção contra open redirect: só aceita caminhos internos.
+                # A revalidação inline (urlparse + netloc vazio) é o que o
+                # CodeQL reconhece como sanitizador (py/url-redirection):
+                # o redirect só acontece dentro da guarda. O helper
+                # _redirecionamento_interno_seguro já rejeitou //, \\ e
+                # %2F/%5C antes de o valor ser guardado.
                 if proximo:
-                    return redirect(proximo)
+                    destino = urlparse(proximo)
+                    if not destino.scheme and not destino.netloc:
+                        return redirect(proximo)
                 return redirect(url_for("listar_usuarios"))
             _registrar_falha_login(ip)
             flash("Credenciais inválidas.", "error")

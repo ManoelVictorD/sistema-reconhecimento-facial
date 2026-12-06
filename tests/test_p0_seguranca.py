@@ -83,3 +83,15 @@ def test_file_storage_stub_rejects_destino_fora_do_tmp(tmp_path):
     foto = _FileStorage(io.BytesIO(b"abc"), "foto.jpg")
     with pytest.raises(ValueError, match="fora do diretório temporário"):
         foto.save("/etc/passwd")
+
+
+def test_nome_arquivo_seguro_rejects_extensao_fora_da_allowlist():
+    """A extensão do nome gerado vem de um mapa fixo: extensão fora da
+    allowlist não gera nome (e nenhum texto do usuário vira caminho)."""
+    import utils as utils_module
+
+    with pytest.raises(ValueError, match="Formato não permitido"):
+        utils_module.nome_arquivo_seguro("foto.exe")
+    with pytest.raises(ValueError, match="Formato não permitido"):
+        utils_module.nome_arquivo_seguro("foto")
+    assert utils_module.nome_arquivo_seguro("foto.PNG").endswith(".png")

@@ -37,9 +37,12 @@ def test_talisman_config_csp(client):
     assert csp["frame-ancestors"] == "'none'"
     assert csp["script-src"] == "'self'"
     assert "'unsafe-inline'" in csp["style-src"]  # templates usam style=""
-    # Fontes: só o Google Fonts (link pré-existente) + self.
-    assert "https://fonts.googleapis.com" in csp["style-src"]
-    assert "https://fonts.gstatic.com" in csp["font-src"]
+    # Fontes: só o Google Fonts (link pré-existente) + self. Comparação
+    # por igualdade com cada entrada da lista (não substring): o CodeQL
+    # sinaliza ``in``/``startswith`` sobre URL como sanitização
+    # incompleta (py/incomplete-url-substring-sanitization).
+    assert any(src == "https://fonts.googleapis.com" for src in csp["style-src"])
+    assert any(src == "https://fonts.gstatic.com" for src in csp["font-src"])
     assert client.app.talisman_config["force_https"] is False  # dev local
 
 
