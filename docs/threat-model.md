@@ -94,10 +94,12 @@ o controlador dos dados (LGPD).
 
 ## 4. Decisões pendentes (riscos aceitos, a decidir pelo responsável)
 
-1. **Revogação de JWT**: hoje o token continua válido por 30 min após o
-   logout (não há blocklist). Alternativa: blocklist imediata (mais
-   seguro, mais trabalho). Comportamento atual documentado; decidir
-   antes de expor o painel à internet.
+1. **Revogação de JWT**: ~~hoje o token continua válido por 30 min após o
+   logout (não há blocklist)~~ — **RESOLVIDO em 2026-12-06 (pente fino
+   final)**: o token carrega um `jti` único e o logout o revoga numa
+   blocklist (`tokens_revogados`, purgada periodicamente); o
+   `login_required` rejeita tokens revogados. Tokens emitidos antes
+   desta mudança (sem `jti`) expiram sozinhos em, no máximo, 30 min.
 2. **Prova de vida (liveness)**: sem ela, uma foto basta para o acesso
    (S1). Não prometer "antifraude" sem implementar liveness.
 3. **Criptografia em repouso** dos encodings (T2/I1): sem ela, quem tem
@@ -141,7 +143,9 @@ Toda mudança de segurança (nova rota, novo segredo, nova dependência,
 novo fluxo de dados) deve atualizar este arquivo na mesma PR. A
 varredura contínua é feita pelo CI (Bandit, Semgrep, CodeQL
 security-extended, pip-audit, Gitleaks, Trivy na imagem Docker) — ver
-`.github/workflows/ci.yml`.
+`.github/workflows/ci.yml`. O Semgrep é portão de CI sem upload de
+SARIF; a evidência SARIF vem do CodeQL security-extended (A19 da
+baseline).
 
 ## 7. Camadas adicionais — 2026-12-06
 
@@ -175,3 +179,39 @@ query string descartada — foram PRESERVADOS, sem mudança):
   (`.github/workflows/scorecard.yml`, sem publicar nada no repo).
 - **CORS**: não se aplica — o app não expõe API cross-origin
   (só HTML próprio, `form-action 'self'` no CSP).
+
+## 8. Pente fino final — 2026-12-06
+
+Verificação contra a baseline v2.1 completa (A1–A28 + B1–B13 + §3)
+e correções aplicadas:
+
+- **Revogação de JWT no logout (B1)**: `jti` único por token +
+  blocklist `tokens_revogados` + purga periódica; o item 1 da §4
+  sai de "pendente" para resolvido. Testes F12 em
+  `tests/test_fixes.py`.
+- **Log injection (A3)**: `_log_requisicao` remove CR/LF de método
+  e caminho antes de logar (o alerta CodeQL `py/log-injection` em
+  `app.py:185` some); o formatador JSON já escapava, isto é defesa
+  em profundidade.
+- **Permissions-Policy (A7)**: `camera=(self), microphone=(),
+  geolocation=()` no hook `after_request` existente (o app não usa
+  esses recursos via API; a foto chega por upload de arquivo).
+- **CodeQL Action v3 → v4** (`ci.yml` init/analyze e
+  `scorecard.yml` upload-sarif — o v3 está descontinuado).
+- **Permissões mínimas do CI (A23)**: `security-events: write` só
+  no job `codeql`; demais jobs com `contents: read` (e o
+  `scorecard.yml` com as quatro permissões no job `analysis`).
+- **Secret scanning (A5)**: padrões de provedor + push protection
+  ativos; padrões não-provedor e validity checks NÃO puderam ser
+  ligados pela API (o PATCH retorna 200 mas não aplica — é ajuste
+  de interface, em Settings → Code security, 1 min por repo).
+- **Scorecard (A18)**: após o re-disparo, restam por desenho
+  `Fuzzing` (sem infra de fuzzing), `CIIBestPractices` (cadastro
+  manual), `CodeReview` (conflita com a branch protection
+  só-status-checks, decisão 6), `PinnedDependencies/pipCommand`
+  (hash-pinning de pip — fora do escopo da baseline, que cobre
+  Actions) e `VulnerabilitiesID` (consequência do pin deliberado
+  E1, setuptools 81.0.0, prazo 2026-12-31).
+- **Monitoramento (A28)**: app local, sem telemetria — o
+  monitoramento é o CI + os alertas do GitHub (Dependabot, secret
+  scanning, code scanning). Não há APM nem uptime externo.

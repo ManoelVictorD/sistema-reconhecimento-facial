@@ -8,10 +8,17 @@ Responsabilidades:
 
 Os vetores faciais (encodings) são armazenados como JSON (texto) — nunca
 com ``eval`` — e representam dado pessoal sensível (biometria, LGPD art. 11).
+
+A tabela ``tokens_revogados`` é a blocklist de JWT (revogação no
+logout, pente fino final 2026-12-06): guarda o ``jti`` do token e a
+sua expiração; entradas expiradas são purgadas periodicamente por
+``purgar_tokens_expirados`` (chamado pela limpeza periódica em
+``app.py``).
 """
 
 import os
 import sqlite3
+import time
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 INSTANCE_DIR = os.path.join(BASE_DIR, "instance")
@@ -71,7 +78,75 @@ def init_db() -> None:
             "CREATE INDEX IF NOT EXISTS idx_logs_data_hora "
             "ON logs_acesso(data_hora)"
         )
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS tokens_revogados (
+                jti TEXT PRIMARY KEY,
+                exp REAL NOT NULL
+            )
+            """
+        )
         conn.commit()
+
+
+def revogar_token(jti: str, exp: float) -> None:
+    """Marca um JWT como revogado até a sua expiração (logout).
+
+    O ``jti`` é o identificador único do token (ver ``routes.admin_login``)
+    e ``exp`` é o timestamp Unix de expiração dele. Nunca levanta
+    exceção: uma falha de revogação não pode quebrar o logout — o
+    token continua válido, no máximo, até expirar (30 min).
+    """
+    if not jti or not exp:
+        return
+    try:
+        with get_db_connection() as conn:
+            conn.execute(
+                "INSERT OR REPLACE INTO tokens_revogados (jti, exp) "
+                "VALUES (?, ?)",
+                (str(jti), float(exp)),
+            )
+            conn.commit()
+    except Exception:
+        return
+
+
+def token_revogado(jti: str) -> bool:
+    """Devolve True quando o ``jti`` está na blocklist e ainda não expirou.
+
+    Tokens sem ``jti`` (emitidos antes da blocklist existir) não são
+    encontrados aqui — eles expiram sozinhos em, no máximo, 30 min.
+    Nunca levanta exceção: em caso de falha, trata como "não revogado"
+    (o comportamento anterior) em vez de derrubar a rota protegida.
+    """
+    if not jti:
+        return False
+    try:
+        with get_db_connection() as conn:
+            linha = conn.execute(
+                "SELECT 1 FROM tokens_revogados WHERE jti = ? AND exp > ?",
+                (str(jti), time.time()),
+            ).fetchone()
+            return linha is not None
+    except Exception:
+        return False
+
+
+def purgar_tokens_expirados() -> int:
+    """Remove da blocklist os tokens já expirados (higiene da tabela).
+
+    Devolve quantos registros foram removidos. Nunca levanta exceção.
+    """
+    try:
+        with get_db_connection() as conn:
+            cursor = conn.execute(
+                "DELETE FROM tokens_revogados WHERE exp <= ?",
+                (time.time(),),
+            )
+            conn.commit()
+            return cursor.rowcount
+    except Exception:
+        return 0
 
 
 def purgar_logs_antigos(dias: int = RETENCAO_LOGS_DIAS) -> int:

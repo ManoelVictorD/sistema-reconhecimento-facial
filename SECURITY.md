@@ -38,6 +38,31 @@ O que acontece depois:
 Enquanto a correção não sai, **não divulgue a vulnerabilidade
 publicamente** nem a explore contra instalações de terceiros.
 
+## Resposta a incidentes
+
+Quando um incidente de segurança é detectado (vazamento de segredo,
+acesso indevido ao painel, exposição de dados biométricos, uso
+indevido do sistema), o responsável segue estes passos, nesta ordem:
+
+1. **Quem:** o responsável pela instalação (quem opera o sistema)
+   conduz a resposta; se houver mais de um operador, um deles é o
+   ponto único de contato.
+2. **Conter:** revogue o acesso imediatamente — troque
+   `ADMIN_PASSWORD_HASH` e `JWT_SECRET_KEY` (isso invalida todos os
+   tokens e sessões), rode `FLASK_DEBUG=False` e, se o acesso veio
+   de fora, tire o app do ar ou restrinja o acesso (firewall/proxy)
+   até entender o alcance.
+3. **Prazo:** conter em até 24 h; avaliar o alcance (quais usuários,
+   logs e fotos foram tocados) em até 72 h.
+4. **Comunicar:** se o incidente puder acarretar risco aos titulares
+   (ex.: exposição de encodings/fotos), comunicar a ANPD e os
+   titulares conforme a LGPD, art. 48 (ver
+   `docs/privacidade-lgpd.md`, §6) — sem omitir o que foi exposto.
+5. **Registrar:** anotar o incidente (data, o que aconteceu, o que
+   foi contido, o que foi comunicado) e revisar o que falhou para
+   não se repetir — ex.: segredo vazado vira rotação de segredo
+   (abaixo) e revisão de quem tinha acesso ao `.env`.
+
 ## Escopo
 
 Os itens abaixo são o núcleo de segurança deste projeto. Reportes
@@ -86,9 +111,11 @@ providenciar a base legal e os processos correspondentes.
 - Security headers via Flask-Talisman (CSP restritiva, HSTS quando
   `TALISMAN_FORCE_HTTPS=True`, `X-Content-Type-Options`,
   `Referrer-Policy`, `X-Frame-Options` via `frame-ancestors 'none'`).
-- O login gera um JWT HS256 de 30 min, guardado na sessão Flask.
-  **Limitação conhecida:** o JWT não tem revogação — um token
-  roubado vale até expirar.
+- O login gera um JWT HS256 de 30 min, guardado na sessão Flask,
+  com `jti` único por emissão. O logout **revoga** o token
+  (blocklist por `jti` em `tokens_revogados`, purgada
+  periodicamente) — um token roubado deixa de valer no logout,
+  sem esperar os 30 min.
 
 ### JWT e sessão
 
@@ -98,6 +125,9 @@ providenciar a base legal e os processos correspondentes.
 - Cookies de sessão: `HttpOnly`, `SameSite=Lax`, `Secure` conforme
   `SESSION_COOKIE_SECURE`, vida de 30 min; a sessão é rotacionada
   (`session.clear()`) no login admin.
+- O JWT carrega um `jti` único e o logout revoga o token (blocklist
+  por `jti`, com purga periódica das entradas expiradas) — ver
+  `models.revogar_token` / `token_revogado`.
 
 ### Uploads
 
@@ -127,6 +157,20 @@ providenciar a base legal e os processos correspondentes.
   considere os valores antigos **vazados e nunca os reutilize** —
   clones feitos antes da reescrita ainda os têm, e os objetos antigos
   podem persistir no armazenamento do GitHub até a coleta de lixo.
+
+### Rotação de segredos
+
+- Rode os segredos **a cada 90 dias** e **imediatamente** quando
+  houver suspeita de vazamento (ex.: `.env` exposto, operador
+  desligado, incidente): gere novos `SECRET_KEY`,
+  `JWT_SECRET_KEY` e `ADMIN_PASSWORD_HASH` (comandos no
+  `README.md`), atualize o `.env` e reinicie o app.
+- Trocar `SECRET_KEY` invalida todas as sessões Flask (logout de
+  todo mundo); trocar `JWT_SECRET_KEY` invalida todos os JWTs
+  (a blocklist antiga fica obsoleta e é purgada sozinha).
+- `ADMIN_TOTP_SECRET`: ao rodar, o admin precisa cadastrar o novo
+  segredo no aplicativo autenticador (ver `docs/mfa-admin.md`) —
+  sem isso, o segundo fator fica inacessível.
 
 ## Boas práticas para quem opera o sistema
 

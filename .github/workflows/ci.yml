@@ -43,14 +43,21 @@ on:
   push:
   pull_request:
 
-permissions:
-  contents: read
-  security-events: write
+# Permissões mínimas por job (A23, pente fino final 2026-12-06): o
+# GITHUB_TOKEN de cada job só tem o que o job usa — nada de
+# top-level com ``security-events: write`` para todos. Só o job
+# ``codeql`` precisa escrever em security-events (upload do SARIF);
+# os demais leem o conteúdo (checkout) e, no ``sbom``, publicam o
+# artefato (o upload-artifact funciona com ``contents: read``).
+# O Semgrep NÃO faz upload de SARIF (só portão de CI), por isso não
+# precisa de ``security-events: write``.
 
 jobs:
   test:
     name: Testes (pytest, com stubs de dlib/face_recognition)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -64,6 +71,8 @@ jobs:
   bandit:
     name: Bandit (análise estática de segurança)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -77,6 +86,8 @@ jobs:
   semgrep:
     name: Semgrep
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     container:
       image: semgrep/semgrep
     steps:
@@ -87,10 +98,13 @@ jobs:
   codeql:
     name: CodeQL
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Inicializar o CodeQL
-        uses: github/codeql-action/init@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6 # v3
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           languages: python
           # Queries estendidas (camada adicional 2026-12-06): cobre
@@ -99,11 +113,13 @@ jobs:
           # a aba Security; o bloqueio continua sendo o Semgrep.
           queries: security-extended
       - name: Analisar
-        uses: github/codeql-action/analyze@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6 # v3
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4
 
   pip-audit:
     name: pip-audit (dependências Python)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -128,6 +144,8 @@ jobs:
   gitleaks:
     name: Gitleaks (varredura de segredos no histórico)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -139,6 +157,8 @@ jobs:
   trivy:
     name: Trivy (varredura da imagem Docker)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build image
@@ -155,6 +175,8 @@ jobs:
   sbom:
     name: SBOM (CycloneDX, artefato)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build image

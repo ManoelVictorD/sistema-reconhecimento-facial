@@ -176,6 +176,29 @@ locais. (Tornar as chaves obrigatórias — fail-closed quando
   `SameSite=Lax`.
 - Redirecionamento após o login restrito a URLs internas (proteção contra
   open redirect).
+- Logout revoga o JWT do admin (blocklist por `jti`, válida até a
+  expiração de 30 min) — o token não continua valendo após o logout.
+- `Permissions-Policy` restritivo: sem acesso a câmera, microfone ou
+  geolocalização via API (a foto chega por upload de arquivo).
+
+### Backup e recuperação
+
+- **O que precisa de backup:** `instance/banco_de_dados.db` (usuários,
+  encodings e logs de acesso). O `instance/limiter.db` é efêmero
+  (rate limiting) e não precisa de backup; `fotos/` é transitória
+  (uploads apagados após o processamento, no máximo 1 h) e também
+  não precisa.
+- **Como:** com o app parado, copie o arquivo do banco (ou use
+  `sqlite3 banco_de_dados.db ".backup backup.db"`); guarde a cópia
+  fora da máquina do app. O `.env` (segredos) é backupado à parte,
+  pelo operador, nunca dentro do repositório.
+- **RPO/RTO:** backup semanal (ou diário, se o cadastro for
+  frequente); restauração = parar o app, recolocar o arquivo do
+  banco e subir de novo (minutos). Teste a restauração a cada mês:
+  um backup nunca testado não é um backup.
+- **Perda total do banco:** os cadastros se perdem — não há como
+  reconstruir um encoding sem a foto da pessoa. É por isso que o
+  backup existe; o recadastro é o último recurso, não o plano.
 
 ## Documentação
 

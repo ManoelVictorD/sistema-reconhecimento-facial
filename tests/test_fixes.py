@@ -1,20 +1,23 @@
-"""Re-testes das correções pós-revisão — 46 checagens (§9.2 do
+"""Re-testes das correções pós-revisão — 49 checagens (§9.2 do
 AUDIT-FIX-REPORT.md).
 
 Cobre F1 (vazamento de upload em imagem inválida), F2 (bypass de open
 redirect), F3 (``next`` relativo), F4/F11 (hash vazio fail-closed +
 log), F5 (README marca segredos como recomendados), F6 (ProxyFix
 opcional), F7 (higiene de sessão), F8 (hash dummy anti-enumeração),
-F9 (bomba de descompressão) e F10 (handler 413 sem referrer).
+F9 (bomba de descompressão), F10 (handler 413 sem referrer) e F12
+(revogação de JWT no logout — blocklist por ``jti``).
 """
 
 import io
 import os
+import time
 import urllib.parse
 
 import pytest
 
 import app as app_module
+import models
 import routes as routes_module
 import utils as utils_module
 from conftest import (
@@ -367,3 +370,55 @@ def test_f10_413_handler_redirects_to_acesso(client):
     assert resp.status_code == 302
     assert resp.location == "/acesso"
     assert any("muito grande" in m for m in client.flashed_messages())
+
+
+# ---------------------------------------------------------------------------
+# F12 — revogação de JWT no logout (blocklist por jti)
+# ---------------------------------------------------------------------------
+def test_f12_token_tem_jti_unico_por_login(client):
+    login_admin(client)
+    token_1 = client.session["jwt_token"]
+    assert token_1
+    login_admin(client)
+    token_2 = client.session["jwt_token"]
+    assert token_2
+    assert token_2 != token_1
+
+
+def test_f12_logout_revoga_token(client):
+    login_admin(client)
+    token = client.session["jwt_token"]
+    resp = client.get("/admin_logout")
+    assert resp.status_code == 302
+    # O mesmo token, reinjetado na sessão, não entra mais.
+    client.session["jwt_token"] = token
+    client.session["is_admin"] = True
+    resp = client.get("/listar_usuarios")
+    assert resp.status_code == 302
+    assert resp.location == "/admin_login"
+    # Um login novo (novo jti) funciona normalmente.
+    login_admin(client)
+    resp = client.get("/listar_usuarios")
+    assert resp.status_code == 200
+
+
+def test_f12_sair_revoga_token_admin(client):
+    login_admin(client)
+    token = client.session["jwt_token"]
+    client.get("/sair")
+    client.session["jwt_token"] = token
+    client.session["is_admin"] = True
+    resp = client.get("/listar_usuarios")
+    assert resp.status_code == 302
+    assert resp.location == "/admin_login"
+
+
+def test_f12_blocklist_unitaria(client):
+    assert models.token_revogado("jti-inexistente") is False
+    models.revogar_token("jti-teste", time.time() + 600)
+    assert models.token_revogado("jti-teste") is True
+    assert models.purgar_tokens_expirados() == 0
+    models.revogar_token("jti-expirado", time.time() - 10)
+    assert models.token_revogado("jti-expirado") is False
+    assert models.purgar_tokens_expirados() == 1
+    assert models.token_revogado("jti-teste") is True

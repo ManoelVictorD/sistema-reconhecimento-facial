@@ -32,7 +32,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 # no ``limits`` (ver limiter_storage.py), sem o qual o ``storage_uri``
 # abaixo seria rejeitado como desconhecido.
 from limiter_storage import SQLiteStorage  # noqa: F401
-from models import get_db_connection
+from models import get_db_connection, revogar_token, token_revogado
 from utils import (
     arquivo_permitido,
     nome_arquivo_seguro,
@@ -139,6 +139,31 @@ def _destino_redirect_seguro(proximo: str) -> str:
     return _ROTAS_REDIRECT_PERMITIDAS.get(caminho, "/listar_usuarios")
 
 
+def _revogar_token_da_sessao() -> None:
+    """Revoga o JWT da sessão (logout), se houver um válido.
+
+    Decodifica o token (assinatura + expiração verificadas — um token
+    expirado já está morto e não precisa de revogação) e registra o
+    ``jti`` na blocklist até a expiração. Nunca levanta exceção: um
+    logout não pode dar 500 porque o token estava inválido.
+    """
+    token = session.get("jwt_token")
+    if not token:
+        return
+    try:
+        payload = jwt.decode(
+            token,
+            current_app.config["JWT_SECRET_KEY"],
+            algorithms=["HS256"],
+        )
+        jti = payload.get("jti")
+        exp = payload.get("exp")
+        if jti and exp:
+            revogar_token(jti, float(exp))
+    except jwt.PyJWTError:
+        return
+
+
 def login_required(f):
     """Exige um token JWT de administrador válido na sessão."""
     @wraps(f)
@@ -155,6 +180,11 @@ def login_required(f):
             )
             if payload.get("user") != "admin":
                 raise jwt.InvalidTokenError("Token sem perfil de administrador")
+            # Revogação no logout (blocklist por ``jti`` — pente fino
+            # final 2026-12-06): um token revogado não entra mais,
+            # mesmo dentro dos 30 min de validade.
+            if payload.get("jti") and token_revogado(payload["jti"]):
+                raise jwt.InvalidTokenError("Token revogado (logout)")
         except jwt.PyJWTError:
             session.pop("jwt_token", None)
             session.pop("is_admin", None)
@@ -473,6 +503,13 @@ def register_routes(app):
                 token = jwt.encode(
                     {
                         "user": "admin",
+                        # ``jti`` (identificador único do token): é o
+                        # que a blocklist de logout revoga (ver
+                        # ``_revogar_token_da_sessao`` e
+                        # ``login_required``). O token passa pelo fluxo
+                        # de MFA sem ser reemitido, então o ``jti``
+                        # sobrevive ao segundo fator.
+                        "jti": secrets.token_hex(16),
                         "iat": agora,
                         "exp": agora + timedelta(seconds=SESSAO_ADMIN_SEGUNDOS),
                     },
@@ -545,6 +582,7 @@ def register_routes(app):
     @app.route("/admin_logout")
     @login_required
     def admin_logout():
+        _revogar_token_da_sessao()
         session.pop("jwt_token", None)
         session.pop("is_admin", None)
         _limpar_estado_mfa()
@@ -617,7 +655,10 @@ def register_routes(app):
     def sair():
         session.pop("user_id", None)
         session.pop("user_nome", None)
-        # "Encerrar sessão" também precisa deslogar o admin (F7).
+        # "Encerrar sessão" também precisa deslogar o admin (F7) — e
+        # revogar o JWT dele, para o token não continuar válido após
+        # o logout (blocklist por ``jti``).
+        _revogar_token_da_sessao()
         session.pop("jwt_token", None)
         session.pop("is_admin", None)
         _limpar_estado_mfa()

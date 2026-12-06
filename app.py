@@ -23,7 +23,12 @@ from flask import Flask, flash, redirect, request, url_for
 from flask_talisman import Talisman
 from flask_wtf import CSRFProtect
 
-from models import RETENCAO_LOGS_DIAS, init_db, purgar_logs_antigos
+from models import (
+    RETENCAO_LOGS_DIAS,
+    init_db,
+    purgar_logs_antigos,
+    purgar_tokens_expirados,
+)
 from routes import register_routes
 
 # Limpeza da pasta de uploads: no máximo 1 vez a cada 10 minutos.
@@ -87,10 +92,6 @@ def _configurar_logs(app: Flask) -> None:
         app.logger.setLevel(nivel)
     except ValueError:
         app.logger.setLevel(logging.INFO)
-
-# Limpeza da pasta de uploads: no máximo 1 vez a cada 10 minutos.
-_INTERVALO_LIMPEZA_SEGUNDOS = 600
-_ultima_limpeza = 0.0
 
 
 def create_app() -> Flask:
@@ -177,14 +178,30 @@ def create_app() -> Flask:
 
     @app.after_request
     def _log_requisicao(resposta):
-        """Log de acesso estruturado (método, caminho, status, duração)."""
+        """Log de acesso estruturado (método, caminho, status, duração).
+
+        O caminho e o método vêm do cliente: antes de logar, remove
+        CR/LF para que um caminho malicioso não forge linhas no log
+        (log injection, ``py/log-injection`` — o formatador JSON já
+        escapa, isto é defesa em profundidade). O mesmo hook fixa o
+        ``Permissions-Policy``: o app não usa câmera, microfone nem
+        geolocalização via API — a foto chega por upload de arquivo
+        (``<input type="file">`` sem ``capture``) — então o acesso é
+        bloqueado, com ``camera=(self)`` para não quebrar um eventual
+        seletor de arquivo com câmera do celular.
+        """
         inicio = getattr(request, "_inicio", None)
         duracao = round((time.time() - inicio) * 1000, 1) if inicio else None
+        metodo = request.method.replace("\r", "").replace("\n", "")
+        caminho = request.path.replace("\r", "").replace("\n", "")
+        resposta.headers["Permissions-Policy"] = (
+            "camera=(self), microphone=(), geolocation=()"
+        )
         app.logger.info(
             "requisicao",
             extra={
-                "metodo": request.method,
-                "caminho": request.path,
+                "metodo": metodo,
+                "caminho": caminho,
                 "status": resposta.status_code,
                 "duracao_ms": duracao,
             },
@@ -209,6 +226,9 @@ def create_app() -> Flask:
             app.logger.info(
                 "retencao de logs: %d registro(s) removido(s)", removidos
             )
+        # Higiene da blocklist de JWT (ver models.purgar_tokens_expirados):
+        # tokens revogados já expirados não precisam mais ficar na tabela.
+        purgar_tokens_expirados()
         pasta = app.config["UPLOAD_FOLDER"]
         if not os.path.isdir(pasta):
             return
