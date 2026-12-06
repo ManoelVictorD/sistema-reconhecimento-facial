@@ -20,7 +20,7 @@ setuptools==81.0.0
 # do venv hoje é 0.48.0 (instalado no Dockerfile); o piso impede que uma
 # mudança futura no Dockerfile volte a trazer versão vulnerável.
 wheel>=0.46.2
-numpy==1.26.4
+numpy==2.5.5
 Pillow==13.0.0
 PyJWT==2.15.1
 python-decouple==3.8
