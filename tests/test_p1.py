@@ -1,0 +1,234 @@
+"""Testes do P1 (2026-12-06): health-check, CSP/Talisman, Limiter com
+backend SQLite, MFA TOTP do admin, logs estruturados e retenção de logs.
+
+Usam os mesmos stubs do conftest (Flask, flask_talisman, flask_limiter,
+pyotp e limits são stubs; o ``limiter_storage.py`` e o ``models.py`` são
+os módulos REAIS — o SQLite é stdlib).
+"""
+
+import json
+import logging
+import time
+
+import pytest
+
+import models
+import pyotp
+from conftest import ADMIN_PASSWORD, ADMIN_USERNAME, login_admin
+
+
+# ---------------------------------------------------------------------------
+# Health-check
+# ---------------------------------------------------------------------------
+def test_health_ok_sem_login(client):
+    resposta = client.get("/health")
+    assert resposta.status_code == 200
+    assert json.loads(resposta.data) == {"status": "ok"}
+    assert "application/json" in resposta.headers["Content-Type"]
+
+
+# ---------------------------------------------------------------------------
+# CSP / Flask-Talisman (configuração registrada no app pelo stub)
+# ---------------------------------------------------------------------------
+def test_talisman_config_csp(client):
+    csp = client.app.talisman_config["content_security_policy"]
+    assert csp["default-src"] == "'self'"
+    assert csp["frame-ancestors"] == "'none'"
+    assert csp["script-src"] == "'self'"
+    assert "'unsafe-inline'" in csp["style-src"]  # templates usam style=""
+    # Fontes: só o Google Fonts (link pré-existente) + self.
+    assert "https://fonts.googleapis.com" in csp["style-src"]
+    assert "https://fonts.gstatic.com" in csp["font-src"]
+    assert client.app.talisman_config["force_https"] is False  # dev local
+
+
+def test_after_request_hook_registrado(client):
+    assert len(client.app.after_request_funcs) == 1
+    assert client.get("/health").status_code == 200
+
+
+# ---------------------------------------------------------------------------
+# Flask-Limiter (configuração registrada no app pelo stub)
+# ---------------------------------------------------------------------------
+def test_limiter_backend_persistente_sqlite(client):
+    limiter = client.app.limiter
+    assert limiter.strategy == "fixed-window"
+    assert limiter.default_limits == ["200 per day", "50 per hour"]
+    uri = client.app.config["RATELIMIT_STORAGE_URI"]
+    assert uri.startswith("sqlite://")
+    assert uri.endswith("limiter.db")
+    assert "srf-test-" in uri  # arquivo temporário dos testes, não o repo
+
+
+def test_limiter_limites_por_rota(client):
+    valores = sorted(valor for valor, _kw in client.app.limiter.limits)
+    assert valores == sorted(
+        ["20 per minute", "20 per minute", "5 per minute", "5 per minute",
+         "30 per minute"]
+    )
+
+
+# ---------------------------------------------------------------------------
+# Logs estruturados (JSON)
+# ---------------------------------------------------------------------------
+def test_logs_estruturados_sao_json():
+    import app as app_module
+
+    formatador = app_module._FormatadorJson()
+    registro = logging.LogRecord(
+        "app", logging.INFO, __file__, 1, "requisicao", None, None
+    )
+    registro.metodo = "GET"
+    registro.caminho = "/health"
+    registro.status = 200
+    registro.duracao_ms = 1.5
+    payload = json.loads(formatador.format(registro))
+    assert payload["nivel"] == "INFO"
+    assert payload["mensagem"] == "requisicao"
+    assert payload["metodo"] == "GET"
+    assert payload["caminho"] == "/health"
+    assert payload["status"] == 200
+    assert payload["duracao_ms"] == 1.5
+    assert "timestamp" in payload
+
+
+# ---------------------------------------------------------------------------
+# MFA TOTP do admin
+# ---------------------------------------------------------------------------
+def test_login_sem_mfa_vai_direto_ao_painel(client):
+    resposta = login_admin(client)
+    assert resposta.status_code == 302
+    assert resposta.location == "/listar_usuarios"
+    assert client.session.get("jwt_token")
+    assert client.session.get("is_admin") is True
+
+
+def test_mfa_fluxo_completo(client, monkeypatch):
+    segredo = pyotp.random_base32()
+    monkeypatch.setenv("ADMIN_TOTP_SECRET", segredo)
+
+    resposta = login_admin(client)
+    assert resposta.status_code == 302
+    assert resposta.location == "/admin_mfa"
+    assert client.session.get("mfa_pendente") is True
+    assert client.session.get("mfa_token")
+    assert not client.session.get("jwt_token")  # JWT só vale após o código
+
+    # Sem o código, o painel continua fechado.
+    resposta = client.get("/listar_usuarios")
+    assert resposta.status_code == 302
+    assert resposta.location.startswith("/admin_login")
+
+    resposta = client.get("/admin_mfa")
+    assert resposta.status_code == 200
+    assert client.last_template == "admin_mfa.html"
+
+    # Código errado: continua pendente.
+    resposta = client.post("/admin_mfa", data={"codigo": "000000"})
+    assert "Código inválido ou expirado." in client.flashed_messages()
+    assert client.session.get("mfa_pendente") is True
+
+    # Código certo: JWT passa a valer e o painel abre.
+    codigo = pyotp.TOTP(segredo).now()
+    resposta = client.post("/admin_mfa", data={"codigo": codigo})
+    assert resposta.status_code == 302
+    assert resposta.location == "/listar_usuarios"
+    assert client.session.get("jwt_token")
+    assert client.session.get("is_admin") is True
+    assert not client.session.get("mfa_pendente")
+
+    assert client.get("/listar_usuarios").status_code == 200
+
+
+def test_mfa_sem_login_redireciona(client):
+    resposta = client.get("/admin_mfa")
+    assert resposta.status_code == 302
+    assert resposta.location == "/admin_login"
+
+
+def test_mfa_codigo_antigo_rejeitado(client, monkeypatch):
+    segredo = pyotp.random_base32()
+    monkeypatch.setenv("ADMIN_TOTP_SECRET", segredo)
+    login_admin(client)
+    assert client.session.get("mfa_pendente") is True
+
+    # Código de 5 minutos atrás (fora da janela de ±1 passo de 30 s).
+    codigo_antigo = pyotp.TOTP(segredo)._code(time.time() - 300)
+    resposta = client.post("/admin_mfa", data={"codigo": codigo_antigo})
+    assert "Código inválido ou expirado." in client.flashed_messages()
+    assert client.session.get("mfa_pendente") is True
+
+
+def test_mfa_segredo_invalido_nao_da_500(client, monkeypatch):
+    monkeypatch.setenv("ADMIN_TOTP_SECRET", "!!!nao-e-base32!!!")
+    login_admin(client)
+    assert client.session.get("mfa_pendente") is True
+    resposta = client.post("/admin_mfa", data={"codigo": "123456"})
+    assert resposta.status_code == 200  # re-renderiza o form, sem 500
+    assert "Código inválido ou expirado." in client.flashed_messages()
+
+
+# ---------------------------------------------------------------------------
+# Retenção de logs (LGPD) — models.purgar_logs_antigos (real)
+# ---------------------------------------------------------------------------
+def test_retencao_logs_remove_so_os_antigos(client):
+    with models.get_db_connection() as conn:
+        conn.execute(
+            "INSERT INTO logs_acesso (data_hora, tipo_operacao, status, detalhes)"
+            " VALUES (datetime('now', '-200 days'), 'ACESSO', 'SUCESSO', 'antigo')"
+        )
+        conn.execute(
+            "INSERT INTO logs_acesso (data_hora, tipo_operacao, status, detalhes)"
+            " VALUES (datetime('now'), 'ACESSO', 'SUCESSO', 'recente')"
+        )
+        conn.commit()
+    removidos = models.purgar_logs_antigos()
+    assert removidos == 1
+    with models.get_db_connection() as conn:
+        restantes = conn.execute(
+            "SELECT detalhes FROM logs_acesso"
+        ).fetchall()
+    assert [linha["detalhes"] for linha in restantes] == ["recente"]
+
+
+# ---------------------------------------------------------------------------
+# Backend SQLite do Limiter (módulo real, com arquivo temporário)
+# ---------------------------------------------------------------------------
+def test_sqlite_storage_persiste_entre_instancias(tmp_path):
+    from limiter_storage import SQLiteStorage
+
+    uri = "sqlite://" + str(tmp_path / "limiter.db")
+    armazenamento = SQLiteStorage(uri)
+    assert armazenamento.check() is True
+    assert armazenamento.incr("ip:1:/admin_login", 60) == 1
+    assert armazenamento.incr("ip:1:/admin_login", 60) == 2
+    assert armazenamento.get("ip:1:/admin_login") == 2
+    assert armazenamento.get_expiry("ip:1:/admin_login") > time.time()
+
+    # Nova instância, mesmo arquivo: o contador sobreviveu ao "reinício".
+    outro = SQLiteStorage(uri)
+    assert outro.get("ip:1:/admin_login") == 2
+    outro.clear("ip:1:/admin_login")
+    assert outro.get("ip:1:/admin_login") == 0
+
+    assert armazenamento.incr("outra-chave", 60) == 1
+    assert armazenamento.reset() == 1
+    assert armazenamento.get("outra-chave") == 0
+
+
+def test_sqlite_storage_janela_expirada_recomeca(tmp_path):
+    from limiter_storage import SQLiteStorage
+
+    armazenamento = SQLiteStorage("sqlite://" + str(tmp_path / "lim.db"))
+    assert armazenamento.incr("curta", 0) == 1  # expiração imediata
+    assert armazenamento.get("curta") == 0
+    assert armazenamento.incr("curta", 60) == 1  # janela nova
+
+
+def test_sqlite_storage_uri_invalida_rejeitada():
+    from limiter_storage import SQLiteStorage
+
+    with pytest.raises(ValueError):
+        SQLiteStorage("redis://localhost:6379")
+    with pytest.raises(ValueError):
+        SQLiteStorage(None)

@@ -7,20 +7,86 @@ Execução (a partir da raiz do projeto):
 
 Variáveis de ambiente (ver ``.env.example``):
     SECRET_KEY, JWT_SECRET_KEY, ADMIN_USERNAME, ADMIN_PASSWORD_HASH,
-    FLASK_DEBUG, SESSION_COOKIE_SECURE
+    ADMIN_TOTP_SECRET, FLASK_DEBUG, SESSION_COOKIE_SECURE,
+    TALISMAN_FORCE_HTTPS, LOG_LEVEL, RATELIMIT_STORAGE_URI
 """
 
+import json
+import logging
 import os
 import secrets
 import time
 from datetime import timedelta
 
 from decouple import config
-from flask import Flask, flash, redirect, url_for
+from flask import Flask, flash, redirect, request, url_for
+from flask_talisman import Talisman
 from flask_wtf import CSRFProtect
 
-from models import init_db
+from models import RETENCAO_LOGS_DIAS, init_db, purgar_logs_antigos
 from routes import register_routes
+
+# Limpeza da pasta de uploads: no máximo 1 vez a cada 10 minutos.
+_INTERVALO_LIMPEZA_SEGUNDOS = 600
+_ultima_limpeza = 0.0
+
+# --- Content Security Policy (Flask-Talisman) ------------------------------
+# ``'unsafe-inline'`` em style-src é necessário: os templates usam
+# atributos ``style="..."`` inline (gradientes por página). Scripts são
+# só os locais (``static/js``); fontes continuam no Google Fonts (link
+# pré-existente nos templates) — só essas duas origens de fonte são
+# permitidas. Nada de CDN para o resto: Pico.css é vendido em
+# ``static/css/`` e os ícones são SVG inline (Lucide).
+_CSP = {
+    "default-src": "'self'",
+    "style-src": ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+    "font-src": ["'self'", "https://fonts.gstatic.com"],
+    "script-src": "'self'",
+    "img-src": ["'self'", "data:"],
+    "connect-src": "'self'",
+    "frame-ancestors": "'none'",
+    "base-uri": "'self'",
+    "form-action": "'self'",
+}
+
+
+class _FormatadorJson(logging.Formatter):
+    """Logs estruturados: uma linha JSON por evento, no stderr.
+
+    Campos fixos: ``timestamp``, ``nivel``, ``logger``, ``mensagem``.
+    Campos extras (quando passados via ``extra={...}``): ``metodo``,
+    ``caminho``, ``status``, ``duracao_ms`` e ``evento``. Exceções vão em
+    ``excecao`` (traceback formatado). O formato JSON permite filtrar e
+    agregar os logs sem parser ad hoc (ex.: ``jq`` ou um coletor).
+    """
+
+    _CAMPOS_EXTRAS = ("metodo", "caminho", "status", "duracao_ms", "evento")
+
+    def format(self, record: logging.LogRecord) -> str:
+        payload = {
+            "timestamp": self.formatTime(record, "%Y-%m-%dT%H:%M:%S%z"),
+            "nivel": record.levelname,
+            "logger": record.name,
+            "mensagem": record.getMessage(),
+        }
+        for campo in self._CAMPOS_EXTRAS:
+            if hasattr(record, campo):
+                payload[campo] = getattr(record, campo)
+        if record.exc_info:
+            payload["excecao"] = self.formatException(record.exc_info)
+        return json.dumps(payload, ensure_ascii=False, default=str)
+
+
+def _configurar_logs(app: Flask) -> None:
+    """Troca o handler padrão do ``app.logger`` pelo formatador JSON."""
+    nivel = config("LOG_LEVEL", default="INFO").upper()
+    handler = logging.StreamHandler()
+    handler.setFormatter(_FormatadorJson())
+    app.logger.handlers = [handler]
+    try:
+        app.logger.setLevel(nivel)
+    except ValueError:
+        app.logger.setLevel(logging.INFO)
 
 # Limpeza da pasta de uploads: no máximo 1 vez a cada 10 minutos.
 _INTERVALO_LIMPEZA_SEGUNDOS = 600
@@ -84,17 +150,65 @@ def create_app() -> Flask:
 
     CSRFProtect(app)
 
+    # --- Security headers + CSP (Flask-Talisman) ---------------------------
+    # ``force_https`` vem de env e é False por padrão: o dev local roda em
+    # HTTP (127.0.0.1:5001) e um redirect para HTTPS quebraria o uso local.
+    # Em produção (atrás de TLS), defina TALISMAN_FORCE_HTTPS=True.
+    # ``session_cookie_secure`` segue a mesma variável de SESSION_COOKIE_SECURE
+    # (o padrão do Talisman é True, o que quebraria a sessão no dev HTTP).
+    Talisman(
+        app,
+        content_security_policy=_CSP,
+        force_https=config("TALISMAN_FORCE_HTTPS", default=False, cast=bool),
+        session_cookie_secure=config(
+            "SESSION_COOKIE_SECURE", default=False, cast=bool
+        ),
+    )
+
+    _configurar_logs(app)
+
     init_db()
     register_routes(app)
 
     @app.before_request
+    def _marcar_inicio_requisicao():
+        """Guarda o instante de início para o log de acesso."""
+        request._inicio = time.time()
+
+    @app.after_request
+    def _log_requisicao(resposta):
+        """Log de acesso estruturado (método, caminho, status, duração)."""
+        inicio = getattr(request, "_inicio", None)
+        duracao = round((time.time() - inicio) * 1000, 1) if inicio else None
+        app.logger.info(
+            "requisicao",
+            extra={
+                "metodo": request.method,
+                "caminho": request.path,
+                "status": resposta.status_code,
+                "duracao_ms": duracao,
+            },
+        )
+        return resposta
+
+    @app.before_request
     def _limpar_uploads_antigos():
-        """Remove uploads temporários com mais de 1 hora (com throttle)."""
+        """Remove uploads temporários com mais de 1 hora (com throttle).
+
+        Aproveita o mesmo throttle para executar a retenção de logs
+        (LGPD): logs de acesso com mais de RETENCAO_LOGS_DIAS são
+        removidos — ver ``docs/privacidade-lgpd.md``.
+        """
         global _ultima_limpeza
         agora = time.time()
         if agora - _ultima_limpeza < _INTERVALO_LIMPEZA_SEGUNDOS:
             return
         _ultima_limpeza = agora
+        removidos = purgar_logs_antigos(RETENCAO_LOGS_DIAS)
+        if removidos:
+            app.logger.info(
+                "retencao de logs: %d registro(s) removido(s)", removidos
+            )
         pasta = app.config["UPLOAD_FOLDER"]
         if not os.path.isdir(pasta):
             return

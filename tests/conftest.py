@@ -239,7 +239,10 @@ class _TestClient:
                         k: int(v) if v.isdigit() else v
                         for k, v in match.groupdict().items()
                     }
-                    return func(**kwargs)
+                    resposta = func(**kwargs)
+                    for after in self.app.after_request_funcs:
+                        resposta = after(resposta)
+                    return resposta
             return _Response(404, b"Not Found")
         finally:
             _CTX.update(client=None, request=None, app=None)
@@ -258,6 +261,7 @@ class _Flask:
         self.config = {}
         self.routes = []  # (rule, methods, func, endpoint)
         self.before_request_funcs = []
+        self.after_request_funcs = []
         self.error_handlers = {}
         self.secret_key = None
         self.logger = logging.getLogger(name)
@@ -274,6 +278,10 @@ class _Flask:
 
     def before_request(self, func):
         self.before_request_funcs.append(func)
+        return func
+
+    def after_request(self, func):
+        self.after_request_funcs.append(func)
         return func
 
     def errorhandler(self, code):
@@ -322,6 +330,12 @@ def _render_template(name, **context):
     return _Response(200, f"<!-- template: {name} -->".encode())
 
 
+def _jsonify(payload):
+    return _Response(
+        200, json.dumps(payload).encode(), {"Content-Type": "application/json"}
+    )
+
+
 def _flash(message, category="message"):
     if _CTX["client"] is not None:
         _CTX["client"].flashes.append((message, category))
@@ -341,6 +355,7 @@ def _build_flask_module():
     mod.redirect = _redirect
     mod.render_template = _render_template
     mod.url_for = _url_for
+    mod.jsonify = _jsonify
     mod.has_request_context = _has_request_context
     mod.abort = lambda code: (_ for _ in ()).throw(RuntimeError(f"abort {code}"))
     return mod
@@ -363,6 +378,159 @@ def _build_flask_wtf_module():
             return None
 
     mod.CSRFProtect = CSRFProtect
+    return mod
+
+
+# ---------------------------------------------------------------------------
+# Stub: flask_talisman (P1)
+# ---------------------------------------------------------------------------
+def _build_flask_talisman_module():
+    mod = types.ModuleType("flask_talisman")
+
+    class Talisman:
+        """No-op que registra a configuração no app, para os testes
+        inspecionarem a CSP. Os headers reais só existem no Flask real."""
+
+        def __init__(self, app=None, **kwargs):
+            self.config = dict(kwargs)
+            if app is not None:
+                self.init_app(app)
+
+        def init_app(self, app):
+            app.talisman_config = self.config
+            return None
+
+    mod.Talisman = Talisman
+    return mod
+
+
+# ---------------------------------------------------------------------------
+# Stub: flask_limiter + flask_limiter.util (P1)
+# ---------------------------------------------------------------------------
+def _build_flask_limiter_modules():
+    pkg = types.ModuleType("flask_limiter")
+    pkg.__path__ = []
+
+    class Limiter:
+        """No-op que registra limites e storage_uri no app. A imposição
+        real do rate limiting só existe com o Flask-Limiter real."""
+
+        def __init__(self, key_func=None, *, app=None, default_limits=None,
+                     storage_uri=None, strategy=None, **kwargs):
+            self.key_func = key_func
+            self.default_limits = list(default_limits or [])
+            self.storage_uri = storage_uri
+            self.strategy = strategy
+            self.limits = []  # (valor, kwargs) de cada @limiter.limit
+            if app is not None:
+                self.init_app(app)
+
+        def init_app(self, app):
+            app.limiter = self
+            app.config["RATELIMIT_STORAGE_URI"] = self.storage_uri
+
+        def limit(self, limit_value, **kwargs):
+            def decorator(func):
+                self.limits.append((limit_value, kwargs))
+                return func
+
+            return decorator
+
+        def exempt(self, obj=None, **kwargs):
+            if obj is None:
+                return lambda func: func
+            return obj
+
+    pkg.Limiter = Limiter
+    util = types.ModuleType("flask_limiter.util")
+    util.get_remote_address = lambda: _current_request().remote_addr
+    sys.modules["flask_limiter"] = pkg
+    sys.modules["flask_limiter.util"] = util
+    return Limiter
+
+
+# ---------------------------------------------------------------------------
+# Stub: limits (+ limits.storage.base) — só a base de Storage (P1)
+# ---------------------------------------------------------------------------
+def _build_limits_modules():
+    """O ``limiter_storage.py`` real importa ``limits.storage.base``; o
+    stub expõe só a classe base, o bastante para o módulo real rodar nos
+    testes (o SQLite é stdlib e o comportamento é testado de verdade)."""
+    pkg = types.ModuleType("limits")
+    pkg.__path__ = []
+    storage_pkg = types.ModuleType("limits.storage")
+    storage_pkg.__path__ = []
+    base = types.ModuleType("limits.storage.base")
+
+    class Storage:
+        STORAGE_SCHEME = None
+
+        def __init__(self, uri=None, wrap_exceptions=False, **options):
+            self.wrap_exceptions = wrap_exceptions
+
+    base.Storage = Storage
+    sys.modules["limits"] = pkg
+    sys.modules["limits.storage"] = storage_pkg
+    sys.modules["limits.storage.base"] = base
+    return Storage
+
+
+# ---------------------------------------------------------------------------
+# Stub: pyotp (P1) — TOTP real (RFC 6238, SHA1, 30 s, 6 dígitos)
+# ---------------------------------------------------------------------------
+def _build_pyotp_module():
+    import struct
+
+    mod = types.ModuleType("pyotp")
+
+    class TOTP:
+        def __init__(self, secret, digits=6, digest=None, interval=30):
+            self.secret = secret
+            self.digits = digits
+            self.digest = digest or hashlib.sha1
+            self.interval = interval
+
+        def _code(self, for_time):
+            key = base64.b32decode(self.secret, casefold=True)
+            counter = int(for_time // self.interval)
+            msg = struct.pack(">Q", counter)
+            digest = hmac.new(key, msg, self.digest).digest()
+            offset = digest[-1] & 0x0F
+            code = (
+                struct.unpack(">I", digest[offset : offset + 4])[0]
+                & 0x7FFFFFFF
+            ) % (10**self.digits)
+            return str(code).zfill(self.digits)
+
+        def now(self):
+            return self._code(time.time())
+
+        def verify(self, code, valid_window=0):
+            code = str(code).strip()
+            agora = time.time()
+            for deslocamento in range(-valid_window, valid_window + 1):
+                if hmac.compare_digest(
+                    self._code(agora + deslocamento * self.interval), code
+                ):
+                    return True
+            return False
+
+        def provisioning_uri(self, name, issuer_name=None):
+            uri = (
+                "otpauth://totp/"
+                f"{urllib.parse.quote(name)}?secret={self.secret}"
+            )
+            if issuer_name:
+                uri += f"&issuer={urllib.parse.quote(issuer_name)}"
+            return uri
+
+    def random_base32(length=32):
+        return (
+            base64.b32encode(secrets.token_bytes(20)).decode().rstrip("=")
+        )[:length]
+
+    mod.TOTP = TOTP
+    mod.random_base32 = random_base32
     return mod
 
 
@@ -528,6 +696,10 @@ def _build_face_recognition_module():
 
 sys.modules["flask"] = _build_flask_module()
 sys.modules["flask_wtf"] = _build_flask_wtf_module()
+sys.modules["flask_talisman"] = _build_flask_talisman_module()
+_build_flask_limiter_modules()
+_build_limits_modules()
+sys.modules["pyotp"] = _build_pyotp_module()
 sys.modules["decouple"] = _build_decouple_module()
 sys.modules["jwt"] = _build_jwt_module()
 ProxyFix = _build_werkzeug_modules()
@@ -583,6 +755,14 @@ def client(monkeypatch):
     monkeypatch.setenv("ADMIN_USERNAME", ADMIN_USERNAME)
     monkeypatch.setenv("ADMIN_PASSWORD_HASH", ADMIN_PASSWORD_HASH)
     monkeypatch.delenv("TRUSTED_PROXIES", raising=False)
+    # P1: por padrão o MFA fica DESLIGADO nos testes (segredo ausente);
+    # os testes de MFA ligam-no com monkeypatch.setenv. O storage do
+    # Limiter aponta para um arquivo temporário (nunca o instance/ do repo).
+    monkeypatch.delenv("ADMIN_TOTP_SECRET", raising=False)
+    monkeypatch.setenv(
+        "RATELIMIT_STORAGE_URI",
+        "sqlite://" + os.path.join(_TEST_DIR, "limiter.db"),
+    )
 
     db_path = models.DB_PATH
     if os.path.exists(db_path):

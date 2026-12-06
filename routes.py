@@ -11,18 +11,26 @@ from functools import wraps
 import face_recognition
 import jwt
 import numpy as np
+import pyotp
 from decouple import config
 from flask import (
     current_app,
     flash,
+    jsonify,
     redirect,
     render_template,
     request,
     session,
     url_for,
 )
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 from werkzeug.security import check_password_hash, generate_password_hash
 
+# Import com efeito colateral documentado: registra o esquema ``sqlite``
+# no ``limits`` (ver limiter_storage.py), sem o qual o ``storage_uri``
+# abaixo seria rejeitado como desconhecido.
+from limiter_storage import SQLiteStorage  # noqa: F401
 from models import get_db_connection
 from utils import (
     arquivo_permitido,
@@ -45,8 +53,18 @@ BLOQUEIO_LOGIN_SEGUNDOS = 300  # 5 minutos
 # ``request.remote_addr`` seja o IP real do cliente; sem isso, o bloqueio
 # passa a ser global (um atacante pode travar o login de todos). O
 # contador é zerado a cada reinício e não funciona com múltiplos workers:
-# para produção, migre para Flask-Limiter com backend persistente.
+# ele é a SEGUNDA camada — a primeira é o Flask-Limiter com backend
+# persistente em SQLite (ver ``register_routes``), que sobrevive a
+# reinícios e vale para todos os workers.
 _tentativas_login: dict = {}
+
+# Rate limiting (Flask-Limiter, backend persistente em SQLite — ver
+# ``limiter_storage.py``). Padrão: ``instance/limiter.db``; sobrescreva
+# com RATELIMIT_STORAGE_URI (ex.: outro caminho, ou ``redis://...`` se um
+# dia houver Redis — o ``limits`` aceita o esquema nativamente).
+_RATELIMIT_STORAGE_URI_PADRAO = "sqlite://" + os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "instance", "limiter.db"
+)
 
 # Hash dummy (de senha aleatória, gerada a cada inicialização) usado quando
 # o usuário informado está errado: o hash é sempre verificado, para que o
@@ -118,6 +136,31 @@ def _registrar_falha_login(ip: str) -> None:
         registro["bloqueado_ate"] = time.time() + BLOQUEIO_LOGIN_SEGUNDOS
 
 
+def _codigo_mfa_valido(codigo: str) -> bool:
+    """Verifica o código TOTP do admin (segredo em ADMIN_TOTP_SECRET).
+
+    Devolve False quando o MFA não está configurado ou o segredo é
+    inválido (nunca levanta: um segredo malformado não pode dar 500 no
+    login — o admin fica sem conseguir concluir o segundo fator e o erro
+    vai para o log).
+    """
+    segredo = config("ADMIN_TOTP_SECRET", default=None)
+    if not segredo:
+        return False
+    try:
+        return bool(pyotp.TOTP(segredo).verify((codigo or "").strip(), valid_window=1))
+    except Exception:  # noqa: BLE001 - segredo base32 inválido, etc.
+        current_app.logger.error("ADMIN_TOTP_SECRET inválido", exc_info=True)
+        return False
+
+
+def _limpar_estado_mfa() -> None:
+    """Remove da sessão todo o estado do segundo fator (MFA)."""
+    session.pop("mfa_pendente", None)
+    session.pop("mfa_token", None)
+    session.pop("mfa_next", None)
+
+
 def _salvar_upload_temporario(foto, pasta_upload: str) -> str:
     """Valida e salva o upload em arquivo temporário com nome único.
 
@@ -171,11 +214,38 @@ def _remover_arquivo(caminho) -> None:
 
 
 def register_routes(app):
+    # --- Rate limiting com backend persistente (SQLite) --------------------
+    # Limites padrão para todas as rotas + limites por rota abaixo.
+    # Estratégia de janela fixa: é a única que o backend SQLite próprio
+    # implementa (ver limiter_storage.py).
+    storage_uri = config(
+        "RATELIMIT_STORAGE_URI", default=_RATELIMIT_STORAGE_URI_PADRAO
+    )
+    limiter = Limiter(
+        get_remote_address,
+        app=app,
+        default_limits=["200 per day", "50 per hour"],
+        storage_uri=storage_uri,
+        strategy="fixed-window",
+    )
+    app.config["RATELIMIT_STORAGE_URI"] = storage_uri
+
+    @app.route("/health")
+    @limiter.exempt
+    def health():
+        """Health-check para o orquestrador (Docker HEALTHCHECK, probes).
+
+        Sem autenticação e fora do rate limiting: é o endpoint que diz se
+        o processo está de pé. Não expõe versão nem detalhe interno.
+        """
+        return jsonify({"status": "ok"})
+
     @app.route("/")
     def index():
         return redirect(url_for("acesso"))
 
     @app.route("/cadastro", methods=["GET", "POST"])
+    @limiter.limit("20 per minute", methods=["POST"])
     def cadastro():
         if request.method == "POST":
             nome = (request.form.get("nome") or "").strip()
@@ -215,6 +285,7 @@ def register_routes(app):
         return render_template("cadastro.html")
 
     @app.route("/acesso", methods=["GET", "POST"])
+    @limiter.limit("20 per minute", methods=["POST"])
     def acesso():
         if request.method == "POST":
             foto = request.files.get("foto")
@@ -244,6 +315,7 @@ def register_routes(app):
                         # acesso biométrico de usuário comum (F7).
                         session.pop("jwt_token", None)
                         session.pop("is_admin", None)
+                        _limpar_estado_mfa()
                         session.permanent = True
                         session["user_id"] = usuario["id"]
                         session["user_nome"] = usuario["nome"]
@@ -270,6 +342,7 @@ def register_routes(app):
         return render_template("acesso.html")
 
     @app.route("/admin_login", methods=["GET", "POST"])
+    @limiter.limit("5 per minute", methods=["POST"])
     def admin_login():
         if request.method == "POST":
             ip = request.remote_addr or "desconhecido"
@@ -319,13 +392,27 @@ def register_routes(app):
                 # de usuário comum) sobrevive ao login admin (F7).
                 session.clear()
                 session.permanent = True
+                proximo = request.args.get("next") or ""
+                if not _redirecionamento_interno_seguro(proximo):
+                    proximo = ""
+                # Segundo fator (MFA TOTP): com ADMIN_TOTP_SECRET
+                # configurado, o JWT só passa a valer depois do código —
+                # até lá ele fica guardado como ``mfa_token`` (o
+                # ``login_required`` só aceita ``jwt_token``).
+                if config("ADMIN_TOTP_SECRET", default=None):
+                    session["mfa_pendente"] = True
+                    session["mfa_token"] = token
+                    session["mfa_next"] = proximo
+                    return redirect(url_for("admin_mfa"))
+                current_app.logger.warning(
+                    "MFA do admin não configurado (ADMIN_TOTP_SECRET ausente)"
+                )
                 session["jwt_token"] = token
                 session["is_admin"] = True
                 flash("Login bem-sucedido!", "success")
                 registrar_log("ACESSO", "SUCESSO", "Administrador autenticado")
-                proximo = request.args.get("next") or ""
                 # Proteção contra open redirect: só aceita caminhos internos.
-                if _redirecionamento_interno_seguro(proximo):
+                if proximo:
                     return redirect(proximo)
                 return redirect(url_for("listar_usuarios"))
             _registrar_falha_login(ip)
@@ -333,11 +420,42 @@ def register_routes(app):
             registrar_log("ACESSO", "FALHA", "Credenciais inválidas")
         return render_template("admin_login.html")
 
+    @app.route("/admin_mfa", methods=["GET", "POST"])
+    @limiter.limit("5 per minute", methods=["POST"])
+    def admin_mfa():
+        """Segundo fator do login admin (TOTP, 6 dígitos).
+
+        Só existe quando ADMIN_TOTP_SECRET está configurado; sem ele, o
+        login admin vai direto ao painel (com aviso no log). O código é
+        verificado com tolerância de 1 janela (30 s para cada lado).
+        """
+        if not session.get("mfa_pendente"):
+            flash("Faça login como administrador primeiro.", "error")
+            return redirect(url_for("admin_login"))
+        if request.method == "POST":
+            codigo = request.form.get("codigo") or ""
+            if _codigo_mfa_valido(codigo):
+                token = session.get("mfa_token")
+                proximo = session.get("mfa_next") or ""
+                session.clear()
+                session.permanent = True
+                session["jwt_token"] = token
+                session["is_admin"] = True
+                flash("Login bem-sucedido!", "success")
+                registrar_log("ACESSO", "SUCESSO", "Administrador autenticado (MFA)")
+                if _redirecionamento_interno_seguro(proximo):
+                    return redirect(proximo)
+                return redirect(url_for("listar_usuarios"))
+            flash("Código inválido ou expirado.", "error")
+            registrar_log("ACESSO", "FALHA", "Código MFA inválido")
+        return render_template("admin_mfa.html")
+
     @app.route("/admin_logout")
     @login_required
     def admin_logout():
         session.pop("jwt_token", None)
         session.pop("is_admin", None)
+        _limpar_estado_mfa()
         flash("Logout realizado com sucesso!", "success")
         registrar_log("ACESSO", "SUCESSO", "Administrador deslogado")
         return redirect(url_for("admin_login"))
@@ -352,6 +470,7 @@ def register_routes(app):
         return render_template("admin_usuarios.html", usuarios=usuarios)
 
     @app.route("/remover_usuario/<int:usuario_id>", methods=["POST"])
+    @limiter.limit("30 per minute", methods=["POST"])
     @login_required
     def remover_usuario(usuario_id):
         with get_db_connection() as conn:
@@ -409,5 +528,6 @@ def register_routes(app):
         # "Encerrar sessão" também precisa deslogar o admin (F7).
         session.pop("jwt_token", None)
         session.pop("is_admin", None)
+        _limpar_estado_mfa()
         flash("Sessão encerrada.", "success")
         return redirect(url_for("acesso"))

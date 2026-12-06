@@ -17,6 +17,12 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 INSTANCE_DIR = os.path.join(BASE_DIR, "instance")
 DB_PATH = os.path.join(INSTANCE_DIR, "banco_de_dados.db")
 
+# Retenção dos logs de acesso (LGPD): 180 dias. Passado o prazo, os logs
+# são removidos por ``purgar_logs_antigos`` (chamado pela limpeza periódica
+# em ``app.py``). Ver ``docs/privacidade-lgpd.md`` para a política completa
+# (encodings: excluídos no ato da remoção do usuário, sem prazo residual).
+RETENCAO_LOGS_DIAS = 180
+
 
 def _ensure_instance_dir() -> None:
     os.makedirs(INSTANCE_DIR, exist_ok=True)
@@ -66,3 +72,24 @@ def init_db() -> None:
             "ON logs_acesso(data_hora)"
         )
         conn.commit()
+
+
+def purgar_logs_antigos(dias: int = RETENCAO_LOGS_DIAS) -> int:
+    """Remove os logs de acesso mais antigos que ``dias``.
+
+    Execução da política de retenção (LGPD, art. 15/16 — ver
+    ``docs/privacidade-lgpd.md``). Devolve quantos logs foram removidos.
+    Nunca levanta exceção: uma falha de retenção não pode quebrar o fluxo
+    principal da aplicação.
+    """
+    try:
+        with get_db_connection() as conn:
+            cursor = conn.execute(
+                "DELETE FROM logs_acesso "
+                "WHERE data_hora < datetime('now', ?)",
+                (f"-{int(dias)} days",),
+            )
+            conn.commit()
+            return cursor.rowcount
+    except Exception:
+        return 0

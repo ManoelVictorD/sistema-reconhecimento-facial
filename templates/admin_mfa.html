@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Verificação em duas etapas — Acesso Administrativo</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <main id="conteudo" class="container">
+        <div class="form-wrapper" style="background: var(--login-gradient);">
+            <div class="logo-container">
+                <div class="logo-icon" aria-hidden="true">
+                    <!-- Lucide: key-round (ISC) — SVG inline -->
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" /><circle cx="16.5" cy="7.5" r=".5" fill="currentColor" /></svg>
+                </div>
+                <h1>Verificação em duas etapas</h1>
+                <p class="subtitle">Digite o código de 6 dígitos do seu aplicativo autenticador</p>
+            </div>
+
+            <form method="POST" action="{{ url_for('admin_mfa') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="form-group">
+                    <label for="codigo" class="fancy-label">Código de verificação</label>
+                    <input type="text" id="codigo" name="codigo" class="fancy-input" required
+                           inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}"
+                           maxlength="6" placeholder="000000"
+                           aria-describedby="codigo-ajuda">
+                    <p id="codigo-ajuda" class="subtitle">O código muda a cada 30 segundos.</p>
+                </div>
+                <button type="submit" class="fancy-btn">Verificar código</button>
+            </form>
+
+            <p><a href="{{ url_for('admin_login') }}">Voltar ao login</a></p>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    <div class="message-container" role="alert" aria-live="polite">
+                        {% for category, message in messages %}
+                            <p class="{{ category }}">{{ message }}</p>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            {% endwith %}
+        </div>
+    </main>
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+</body>
+</html>

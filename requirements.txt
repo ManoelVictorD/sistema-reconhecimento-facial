@@ -11,3 +11,13 @@ numpy==1.26.4
 Pillow==10.4.0
 PyJWT==2.15.1
 python-decouple==3.8
+# P1 (2026-12-06): CSP / security headers (Flask-Talisman), rate limiting
+# com backend persistente em SQLite (Flask-Limiter + limits — o backend
+# SQLite é implementação própria em limiter_storage.py, pois o limits só
+# traz memory/Redis/Memcached/MongoDB), MFA TOTP do admin (pyotp) e
+# servidor WSGI de produção para o Docker (gunicorn).
+Flask-Talisman==1.1.0
+Flask-Limiter==4.1.1
+limits==5.8.0
+pyotp==2.12.4
+gunicorn==27.0.1
