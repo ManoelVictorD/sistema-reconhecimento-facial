@@ -70,6 +70,10 @@ Versões: P0 = fundação (2026-12-05), P1 = este lançamento (2026-12-06).
   pybind11 antigo do dlib 19.24.2 exige `cmake_minimum_required < 3.5`
   (removido no CMake 4.x). O Dockerfile agora usa
   `--no-build-isolation` com o cmake 3.25.1 do apt (CI run 47642707207).
+- Trivy: 38 CVEs HIGH/CRITICAL no Pillow 10.4.0 (4 CRITICAL, ex.
+  CVE-2026-112393, CVE-2026-112900 — RCE via Ghostscript; o app
+  processa uploads de imagem não confiáveis, então o risco é direto).
+  Pillow atualizado para 13.0.0 (versão com as 38 correções).
 
 ## [1.0.0] — 2026-12-05 (P0 — fundação)
 
