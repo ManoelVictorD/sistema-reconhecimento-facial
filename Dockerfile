@@ -21,7 +21,7 @@
 # - O dlib (face_recognition) exige CMake + compilador C++: o build dele
 #   acontece no stage builder (pode levar 10-20 min se não houver wheel
 #   para a plataforma). Sem os pacotes de build, o pip falha ao compilar
-#   o dlib 19.24.2 a partir do fonte. O build usa --no-build-isolation
+#   o dlib 19.24.9 a partir do fonte. O build usa --no-build-isolation
 #   (ver o comentário no stage builder): o cmake 4.x do PyPI quebra o
 #   pybind11 antigo do dlib; usa-se o cmake 3.25.1 do apt.
 # - O SBOM do pip (`pip/_vendor/bom.cdx.json`) é removido no build: o pip

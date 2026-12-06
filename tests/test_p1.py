@@ -432,6 +432,9 @@ def test_setuptools_pinado_para_pkg_resources():
     # 81.0.0 é a última versão com pkg_resources e vendora jaraco.context
     # 6.1.0 + wheel 0.46.3 (corrige CVE-2026-23949 e CVE-2026-24049).
     assert "setuptools==81.0.0" in req
-    assert "wheel>=0.46.2" in req
+    # wheel pinado em ==0.48.0 (2026-12-06, era >=0.46.2): o piso 0.46.2
+    # é o fix do CVE-2026-24049 e o pin exato existe para o pip-audit
+    # do CI auditar uma versão determinada. 0.48.0 >= 0.46.2, piso mantido.
+    assert "wheel==0.48.0" in req
     dockerfile = _ler_repo("Dockerfile")
     assert 'setuptools==81.0.0' in dockerfile

@@ -155,6 +155,10 @@ query string descartada — foram PRESERVADOS, sem mudança):
   explicitamente só as duas vulns da exceção E1
   (`GHSA-h35f-9h28-mq5c`, `GHSA-xmj3-9gf7-h52w` — MEDIUM/LOW,
   específicas de macOS/Windows, sem efeito no Linux/Docker).
+  O próprio job já achou e corrigiu uma vuln real: dlib 19.24.2 →
+  19.24.9 (PYSEC-2026-4364, inflate vendado sem o patch do
+  CVE-2022-37434 — PNG malicioso enviado no cadastro/acesso
+  alcançava o código vulnerável).
 - **Bloqueio progressivo de login**: 5, 10, 20, 40 min até o teto
   de 1 h (antes: fixo em 5 min). O primeiro bloqueio continua em
   5 min; o Flask-Limiter (SQLite persistente) continua como
