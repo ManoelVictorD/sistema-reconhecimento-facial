@@ -84,6 +84,9 @@ class _Request:
         self.files = files
         self.remote_addr = remote_addr
         self.referrer = None
+        # O Flask real expõe ``host_url`` (ex.: "http://localhost:5000/");
+        # o ``is_safe_url`` do app precisa dele para comparar o netloc.
+        self.host_url = "http://localhost/"
         query = urllib.parse.urlencode(args)
         self.url = path + ("?" + query if query else "")
         self.full_path = self.url

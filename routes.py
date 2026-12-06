@@ -7,7 +7,7 @@ import secrets
 import time
 from datetime import datetime, timedelta, timezone
 from functools import wraps
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 import face_recognition
 import jwt
@@ -445,14 +445,20 @@ def register_routes(app):
                 flash("Login bem-sucedido!", "success")
                 registrar_log("ACESSO", "SUCESSO", "Administrador autenticado")
                 # Proteção contra open redirect: só aceita caminhos internos.
-                # A revalidação inline (urlparse + netloc vazio) é o que o
-                # CodeQL reconhece como sanitizador (py/url-redirection):
-                # o redirect só acontece dentro da guarda. O helper
+                # ``is_safe_url`` (padrão Flask): junta o destino à URL do
+                # host e exige o mesmo netloc — o destino não pode apontar
+                # para fora. É o padrão que o CodeQL reconhece como
+                # sanitizador (py/url-redirection). O helper
                 # _redirecionamento_interno_seguro já rejeitou //, \\ e
-                # %2F/%5C antes de o valor ser guardado.
+                # %2F/%5C antes de o valor ser guardado (o urljoin sozinho
+                # não pega a barra invertida).
                 if proximo:
-                    destino = urlparse(proximo)
-                    if not destino.scheme and not destino.netloc:
+                    ref = urlparse(request.host_url)
+                    destino = urlparse(urljoin(request.host_url, proximo))
+                    if (
+                        destino.scheme in ("http", "https")
+                        and ref.netloc == destino.netloc
+                    ):
                         return redirect(proximo)
                 return redirect(url_for("listar_usuarios"))
             _registrar_falha_login(ip)
@@ -484,7 +490,14 @@ def register_routes(app):
                 flash("Login bem-sucedido!", "success")
                 registrar_log("ACESSO", "SUCESSO", "Administrador autenticado (MFA)")
                 if _redirecionamento_interno_seguro(proximo):
-                    return redirect(proximo)
+                    # Mesma guarda is_safe_url do admin_login (ver lá).
+                    ref = urlparse(request.host_url)
+                    destino = urlparse(urljoin(request.host_url, proximo))
+                    if (
+                        destino.scheme in ("http", "https")
+                        and ref.netloc == destino.netloc
+                    ):
+                        return redirect(proximo)
                 return redirect(url_for("listar_usuarios"))
             flash("Código inválido ou expirado.", "error")
             registrar_log("ACESSO", "FALHA", "Código MFA inválido")
