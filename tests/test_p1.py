@@ -258,13 +258,13 @@ def test_tokens_css_byte_identico_ao_portfolio():
 
     conteudo = _ler_static("css/tokens.css")
     assert len(conteudo) == 3487
-    # SHA do blob git do tokens.css do meu-portfolio (ver auditoria §1):
-    # "blob <tamanho>\0" + conteúdo, SHA-1. É hash de conteúdo (git),
-    # não uso de segurança — por isso usedforsecurity=False (B324).
-    blob_sha = hashlib.sha1(
-        b"blob %d\0" % len(conteudo) + conteudo, usedforsecurity=False
-    ).hexdigest()
-    assert blob_sha == "caf19e399947e0b35f8dca8b3cf8d0c0d4ea24e4"
+    # SHA-256 do conteúdo do tokens.css do meu-portfolio (blob git
+    # caf19e399947e0b35f8dca8b3cf8d0c0d4ea24e4, 3.487 bytes — ver
+    # auditoria §1). SHA-256 do conteúdo basta para provar byte-identidade.
+    assert (
+        hashlib.sha256(conteudo).hexdigest()
+        == "fb45630621edf359d8734b1d3ef21091a219a827885250933ecf7cb0a1ccbe97"
+    )
 
 
 def test_pico_css_vendido_localmente():
