@@ -95,3 +95,24 @@ def test_nome_arquivo_seguro_rejects_extensao_fora_da_allowlist():
     with pytest.raises(ValueError, match="Formato não permitido"):
         utils_module.nome_arquivo_seguro("foto")
     assert utils_module.nome_arquivo_seguro("foto.PNG").endswith(".png")
+
+
+# ---------------------------------------------------------------------------
+# Open redirect: o destino vem da allowlist (constante), nunca do usuário
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize(
+    "entrada,esperado",
+    [
+        ("/listar_usuarios", "/listar_usuarios"),
+        ("/visualizar_logs", "/visualizar_logs"),
+        ("/dashboard", "/dashboard"),
+        ("/visualizar_logs?pagina=2", "/visualizar_logs"),
+        ("//evil.com", "/listar_usuarios"),
+        ("https://evil.com", "/listar_usuarios"),
+        ("javascript:alert(1)", "/listar_usuarios"),
+        ("", "/listar_usuarios"),
+        ("/rota-que-nao-existe", "/listar_usuarios"),
+    ],
+)
+def test_destino_redirect_seguro_allowlist(entrada, esperado):
+    assert routes_module._destino_redirect_seguro(entrada) == esperado

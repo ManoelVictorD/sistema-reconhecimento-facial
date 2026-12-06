@@ -119,10 +119,13 @@ REJEITADOS = [
 ]
 
 ACEITOS = [
-    "/listar_usuarios",
-    "/visualizar_logs",
-    "/dashboard",
-    "/visualizar_logs?pagina=2",
+    # (entrada, esperado): o destino do redirect vem da allowlist de
+    # rotas — a query string é descartada por desenho (o login_required
+    # nunca gera ``next`` com query, usa request.path).
+    ("/listar_usuarios", "/listar_usuarios"),
+    ("/visualizar_logs", "/visualizar_logs"),
+    ("/dashboard", "/dashboard"),
+    ("/visualizar_logs?pagina=2", "/visualizar_logs"),
 ]
 
 
@@ -135,13 +138,13 @@ def test_f2_rejected_redirects_fall_back(client, destino):
     assert resp.location == "/listar_usuarios", destino
 
 
-@pytest.mark.parametrize("destino", ACEITOS)
-def test_f2_accepted_redirects_follow_next(client, destino):
+@pytest.mark.parametrize("destino,esperado", ACEITOS)
+def test_f2_accepted_redirects_follow_next(client, destino, esperado):
     resp = client.post(
         f"/admin_login?next={destino}",
         data={"username": ADMIN_USERNAME, "password": ADMIN_PASSWORD},
     )
-    assert resp.location == destino, destino
+    assert resp.location == esperado, destino
 
 
 def test_f2_helper_rejects_empty():

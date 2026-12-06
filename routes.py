@@ -7,7 +7,7 @@ import secrets
 import time
 from datetime import datetime, timedelta, timezone
 from functools import wraps
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urlparse
 
 import face_recognition
 import jwt
@@ -99,6 +99,42 @@ def _redirecionamento_interno_seguro(proximo: str) -> bool:
     if "%2f" in normalizado or "%5c" in normalizado:
         return False
     return True
+
+
+# Rotas internas que podem ser destino do redirect pós-login (``next``).
+# O mapa é a allowlist: o destino do redirect SEMPRE vem daqui — string
+# constante, nunca do texto do usuário. É o que quebra o fluxo de dado
+# do usuário até o redirect (o CodeQL não reconhece urlparse/urljoin
+# como sanitizador de open redirect — nem o helper, nem inline, nem o
+# is_safe_url canônico; as três formas foram tentadas e o alerta
+# persistiu). A query string é descartada: o ``login_required`` nunca
+# gera ``next`` com query (usa ``request.path``), então o fluxo do app
+# não perde nada; só URL montada à mão perde a query.
+_ROTAS_REDIRECT_PERMITIDAS = {
+    "/": "/",
+    "/acesso": "/acesso",
+    "/admin_login": "/admin_login",
+    "/admin_logout": "/admin_logout",
+    "/admin_mfa": "/admin_mfa",
+    "/cadastro": "/cadastro",
+    "/dashboard": "/dashboard",
+    "/health": "/health",
+    "/listar_usuarios": "/listar_usuarios",
+    "/sair": "/sair",
+    "/visualizar_logs": "/visualizar_logs",
+}
+
+
+def _destino_redirect_seguro(proximo: str) -> str:
+    """Resolve o destino do redirect pós-login para um caminho constante.
+
+    Devolve o caminho da allowlist (ou ``/listar_usuarios`` como padrão).
+    O valor devolvido nunca carrega texto do usuário: vem do mapa fixo.
+    """
+    if not _redirecionamento_interno_seguro(proximo):
+        return "/listar_usuarios"
+    caminho = urlparse(proximo).path
+    return _ROTAS_REDIRECT_PERMITIDAS.get(caminho, "/listar_usuarios")
 
 
 def login_required(f):
@@ -435,7 +471,7 @@ def register_routes(app):
                 if config("ADMIN_TOTP_SECRET", default=None):
                     session["mfa_pendente"] = True
                     session["mfa_token"] = token
-                    session["mfa_next"] = proximo
+                    session["mfa_next"] = _destino_redirect_seguro(proximo)
                     return redirect(url_for("admin_mfa"))
                 current_app.logger.warning(
                     "MFA do admin não configurado (ADMIN_TOTP_SECRET ausente)"
@@ -444,23 +480,9 @@ def register_routes(app):
                 session["is_admin"] = True
                 flash("Login bem-sucedido!", "success")
                 registrar_log("ACESSO", "SUCESSO", "Administrador autenticado")
-                # Proteção contra open redirect: só aceita caminhos internos.
-                # ``is_safe_url`` (padrão Flask): junta o destino à URL do
-                # host e exige o mesmo netloc — o destino não pode apontar
-                # para fora. É o padrão que o CodeQL reconhece como
-                # sanitizador (py/url-redirection). O helper
-                # _redirecionamento_interno_seguro já rejeitou //, \\ e
-                # %2F/%5C antes de o valor ser guardado (o urljoin sozinho
-                # não pega a barra invertida).
-                if proximo:
-                    ref = urlparse(request.host_url)
-                    destino = urlparse(urljoin(request.host_url, proximo))
-                    if (
-                        destino.scheme in ("http", "https")
-                        and ref.netloc == destino.netloc
-                    ):
-                        return redirect(proximo)
-                return redirect(url_for("listar_usuarios"))
+                # Proteção contra open redirect: o destino vem da allowlist
+                # (_destino_redirect_seguro) — nunca do texto do usuário.
+                return redirect(_destino_redirect_seguro(proximo))
             _registrar_falha_login(ip)
             flash("Credenciais inválidas.", "error")
             registrar_log("ACESSO", "FALHA", "Credenciais inválidas")
@@ -490,14 +512,9 @@ def register_routes(app):
                 flash("Login bem-sucedido!", "success")
                 registrar_log("ACESSO", "SUCESSO", "Administrador autenticado (MFA)")
                 if _redirecionamento_interno_seguro(proximo):
-                    # Mesma guarda is_safe_url do admin_login (ver lá).
-                    ref = urlparse(request.host_url)
-                    destino = urlparse(urljoin(request.host_url, proximo))
-                    if (
-                        destino.scheme in ("http", "https")
-                        and ref.netloc == destino.netloc
-                    ):
-                        return redirect(proximo)
+                    # O destino vem da allowlist (_destino_redirect_seguro),
+                    # nunca do texto do usuário (ver admin_login).
+                    return redirect(_destino_redirect_seguro(proximo))
                 return redirect(url_for("listar_usuarios"))
             flash("Código inválido ou expirado.", "error")
             registrar_log("ACESSO", "FALHA", "Código MFA inválido")
