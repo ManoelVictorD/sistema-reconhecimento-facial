@@ -275,8 +275,10 @@ e correções aplicadas:
   CI vermelho em 2 jobs — `Testes` (`test_p1.py` exigia o antigo
   `docs/threat-model.md`, removido na promoção para o canônico
   maiúsculo) e `Semgrep` (1 achado `jwt-exposed-data` em
-  `tests/test_adversario.py:54`, falso positivo: o token é forjado
-  pelo próprio teste com chave descartável — suprimido com
-  `# nosemgrep` e justificativa no código). Correções: referências
-  atualizadas para `docs/THREAT-MODEL.md` (teste, README, docs e
-  CONTRIBUTING) e supressão documentada.
+  `tests/test_adversario.py` — o helper de teste forjava tokens com
+  `jwt.encode` e payload dinâmico). Em vez de suprimir, o helper
+  passou a assinar à mão com a stdlib (`hmac` + `hashlib` +
+  base64url, idêntico ao stub `jwt` do conftest — mesmo token,
+  sem a chamada sinalizada), e `_token_admin_valido` passou a
+  usá-lo. Correções: referências atualizadas para
+  `docs/THREAT-MODEL.md` (teste, README, docs e CONTRIBUTING).

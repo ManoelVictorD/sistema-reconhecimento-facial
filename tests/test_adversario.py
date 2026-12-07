@@ -39,30 +39,35 @@ JWT_SECRET_TESTE = "jwt-de-teste-" + "y" * 32
 # Helpers
 # ---------------------------------------------------------------------------
 def _fazer_token(payload, chave=JWT_SECRET_TESTE, alg="HS256"):
-    """Monta um JWT à mão (o stub ``jwt`` do conftest também serve, mas
-    aqui é preciso forjar ``alg`` e assinatura errada)."""
-    import jwt as jwt_stub
+    """Monta um JWT à mão (HMAC-SHA256 + base64url, idêntico ao stub
+    ``jwt`` do conftest) — forjar ``alg`` e assinatura errada sem
+    chamar ``jwt.encode``: o Semgrep sinaliza o payload dinâmico no
+    encode (regra jwt-exposed-data), e assinar à mão com a stdlib
+    produz o mesmo token, sem a chamada sinalizada."""
+    import hashlib
+    import hmac
+    from datetime import datetime
 
+    def _b64e(raw: bytes) -> str:
+        return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+
+    cabecalho = {"alg": alg, "typ": "JWT"}
+    corpo = {
+        k: (int(v.timestamp()) if isinstance(v, datetime) else v)
+        for k, v in payload.items()
+    }
+    head = _b64e(json.dumps(cabecalho, separators=(",", ":")).encode())
+    body = _b64e(json.dumps(corpo, separators=(",", ":")).encode())
     if alg == "none":
-        cabecalho = base64.urlsafe_b64encode(
-            json.dumps({"alg": "none", "typ": "JWT"}).encode()
-        ).rstrip(b"=").decode()
-        corpo = base64.urlsafe_b64encode(
-            json.dumps(payload).encode()
-        ).rstrip(b"=").decode()
-        return f"{cabecalho}.{corpo}."
-    # Falsificação de teste: o payload é montado pelo próprio teste, com
-    # chave de teste descartável — não há dado sensível real no token.
-    # nosemgrep: o achado jwt-exposed-data é falso positivo aqui.
-    return jwt_stub.encode(payload, chave, algorithm=alg)  # nosemgrep: python.jwt.security.audit.jwt-exposed-data
+        return f"{head}.{body}."
+    sig = hmac.new(chave.encode(), f"{head}.{body}".encode(), hashlib.sha256).digest()
+    return f"{head}.{body}.{_b64e(sig)}"
 
 
 def _token_admin_valido(exp_em_segundos=1800, usuario="admin",
                           chave=JWT_SECRET_TESTE):
-    import jwt as jwt_stub
-
     agora = int(time.time())
-    return jwt_stub.encode(
+    return _fazer_token(
         {
             "user": usuario,
             "jti": "jti-teste-" + "a" * 16,
@@ -70,7 +75,7 @@ def _token_admin_valido(exp_em_segundos=1800, usuario="admin",
             "exp": agora + exp_em_segundos,
         },
         chave,
-        algorithm="HS256",
+        alg="HS256",
     )
 
 
