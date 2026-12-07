@@ -56,14 +56,14 @@ python -m pytest tests/ -q
 - **Dependências**: versões fixas (`==`) no `requirements.txt`;
   bumps passam pelo Dependabot, nunca direto na `main` sem CI verde.
 - **Segurança**: qualquer mudança de segurança (nova rota, novo
-  segredo, novo fluxo de dados) atualiza `docs/threat-model.md` na
+  segredo, novo fluxo de dados) atualiza `docs/THREAT-MODEL.md` na
   mesma PR. Vulnerabilidade? Não abra issue pública — siga
   `SECURITY.md`.
 
 ## Documentação
 
 - `docs/architecture.md` — como o sistema é hoje (não propostas).
-- `docs/threat-model.md` — modelo de ameaça (STRIDE).
+- `docs/THREAT-MODEL.md` — modelo de ameaça (STRIDE).
 - `docs/privacidade-lgpd.md` — política LGPD e retenção/exclusão.
 - `docs/mfa-admin.md` — configuração do MFA TOTP do admin.
 - `CHANGELOG.md` — o que mudou, por versão.

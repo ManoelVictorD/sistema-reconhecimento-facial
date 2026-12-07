@@ -371,7 +371,7 @@ O encoding facial é dado biométrico e, portanto, dado pessoal
 | `.env.example` | Modelo das variáveis de ambiente (só placeholders) |
 | `tests/` | Suite pytest: 78 de base (43 de fumaça + 35 de re-teste) + 24 do P1 (stubs, sem dlib) |
 | `docs/architecture.md` | Este documento |
-| `docs/threat-model.md` | Modelo de ameaça (STRIDE) |
+| `docs/THREAT-MODEL.md` | Modelo de ameaça (STRIDE) |
 | `docs/privacidade-lgpd.md` | Política de privacidade LGPD e retenção/exclusão |
 | `docs/mfa-admin.md` | Configuração do MFA TOTP do admin |
 | `CHANGELOG.md` | O que mudou, por versão |

@@ -395,7 +395,7 @@ def test_ci_tem_trivy_e_sbom():
 
 def test_docs_p1_existem_e_cobrem_o_escopo():
     docs = {
-        "docs/threat-model.md": ["STRIDE", "biometria", "LGPD", "liveness"],
+        "docs/THREAT-MODEL.md": ["STRIDE", "biometria", "LGPD", "liveness"],
         "docs/privacidade-lgpd.md": ["art. 11", "180", "consentimento", "elimina"],
         "docs/mfa-admin.md": ["TOTP", "ADMIN_TOTP_SECRET", "provisioning_uri"],
         "CONTRIBUTING.md": ["pytest", "bandit", "segredo"],
@@ -416,7 +416,7 @@ def test_readme_documenta_p1():
         "TALISMAN_FORCE_HTTPS",
         "LOG_LEVEL",
         "Docker",
-        "docs/threat-model.md",
+        "docs/THREAT-MODEL.md",
         "docs/privacidade-lgpd.md",
         "docs/mfa-admin.md",
         "180 dias",

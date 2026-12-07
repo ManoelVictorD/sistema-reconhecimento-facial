@@ -146,7 +146,7 @@ jobs:
       # severidade (--severity/--fail-on não existem — verificado em
       # 2026-12-06), por isso o portão é qualquer vuln, MAIS estrito
       # que a baseline (HIGH/CRITICAL). As únicas exceções são as duas
-      # vulns da E1 (docs/threat-model.md): setuptools 81.0.0 é pin
+      # vulns da E1 (docs/THREAT-MODEL.md): setuptools 81.0.0 é pin
       # obrigatório (pkg_resources) e as vulns são MEDIUM/LOW,
       # específicas de macOS/Windows — sem efeito no Linux/Docker.
       - name: Auditar requirements.txt

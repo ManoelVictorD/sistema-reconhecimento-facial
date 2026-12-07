@@ -51,7 +51,10 @@ def _fazer_token(payload, chave=JWT_SECRET_TESTE, alg="HS256"):
             json.dumps(payload).encode()
         ).rstrip(b"=").decode()
         return f"{cabecalho}.{corpo}."
-    return jwt_stub.encode(payload, chave, algorithm=alg)
+    # Falsificação de teste: o payload é montado pelo próprio teste, com
+    # chave de teste descartável — não há dado sensível real no token.
+    # nosemgrep: o achado jwt-exposed-data é falso positivo aqui.
+    return jwt_stub.encode(payload, chave, algorithm=alg)  # nosemgrep: python.jwt.security.audit.jwt-exposed-data
 
 
 def _token_admin_valido(exp_em_segundos=1800, usuario="admin",

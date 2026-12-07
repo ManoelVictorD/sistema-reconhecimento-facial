@@ -47,7 +47,7 @@ registra o consentimento em si; ele registra o cadastro.
   acesso e correção (ver §5).
 - **Segurança e prevenção**: hash de senha, JWT de 30 min, MFA TOTP do
   admin, CSRF, CSP/security headers, rate limiting persistente,
-  validação de upload — ver `docs/threat-model.md`.
+  validação de upload — ver `docs/THREAT-MODEL.md`.
 - **Não discriminação**: a tolerância de reconhecimento é a mesma para
   todos (0,6); falsos negativos/positivos são tratados com nova tentativa
   ou recadastro, nunca com bloqueio punitivo automático.
@@ -91,7 +91,7 @@ para uso local/demonstração, o responsável é quem opera a instalação).
 
 ## 6. Segurança (arts. 46 e 49)
 
-Medidas técnicas adotadas: ver `docs/threat-model.md` (modelo de
+Medidas técnicas adotadas: ver `docs/THREAT-MODEL.md` (modelo de
 ameaça STRIDE) e `SECURITY.md` (como reportar uma vulnerabilidade).
 Em caso de incidente de segurança que possa acarretar risco aos
 titulares, o operador deve comunicar a ANPD e os titulares conforme

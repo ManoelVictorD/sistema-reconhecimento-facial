@@ -271,3 +271,12 @@ e correções aplicadas:
   `persist-credentials: false`) corrigido; `unpinned-images`
   (semgrep) corrigido pelo pin acima. Após as correções, nova
   execução: 0 achados.
+- **Acompanhamento 2026-12-07 (mesmo dia)**: o primeiro push deixou o
+  CI vermelho em 2 jobs — `Testes` (`test_p1.py` exigia o antigo
+  `docs/threat-model.md`, removido na promoção para o canônico
+  maiúsculo) e `Semgrep` (1 achado `jwt-exposed-data` em
+  `tests/test_adversario.py:54`, falso positivo: o token é forjado
+  pelo próprio teste com chave descartável — suprimido com
+  `# nosemgrep` e justificativa no código). Correções: referências
+  atualizadas para `docs/THREAT-MODEL.md` (teste, README, docs e
+  CONTRIBUTING) e supressão documentada.

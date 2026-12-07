@@ -203,7 +203,7 @@ locais. (Tornar as chaves obrigatórias — fail-closed quando
 ## Documentação
 
 - [Arquitetura](docs/architecture.md) — como o sistema é hoje.
-- [Modelo de ameaça](docs/threat-model.md) — STRIDE, com mitigações e
+- [Modelo de ameaça](docs/THREAT-MODEL.md) — STRIDE, com mitigações e
   riscos residuais.
 - [Privacidade e LGPD](docs/privacidade-lgpd.md) — bases legais,
   direitos do titular e retenção/exclusão.

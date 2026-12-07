@@ -24,7 +24,7 @@ Com o segredo no `.env`, o login passa a ter duas etapas: senha
 correta → tela de código (6 dígitos) → painel. Sem o segredo, o
 login vai direto ao painel e registra um aviso no log
 (`"MFA do admin não configurado"`) — o MFA é opcional por decisão
-pendente do responsável (ver `docs/threat-model.md` §4).
+pendente do responsável (ver `docs/THREAT-MODEL.md` §4).
 
 ## 2. Como funciona
 
