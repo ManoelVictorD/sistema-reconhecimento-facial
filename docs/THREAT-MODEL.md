@@ -218,3 +218,56 @@ e correções aplicadas:
 - **Monitoramento (A28)**: app local, sem telemetria — o
   monitoramento é o CI + os alertas do GitHub (Dependabot, secret
   scanning, code scanning). Não há APM nem uptime externo.
+
+## 9. Correção da auditoria de baseline v2.3 — 2026-12-07
+
+- **A32 (Python 3.11 → 3.12)**: `python-version: "3.12"` no CI;
+  Dockerfile nas duas etapas para
+  `python:3.12.16-slim-bookworm@sha256:44cf1793...` (3.12.16 é o
+  último patch da série, EOL 2028-10-31) e `python3.11` → `python3.12`
+  nos caminhos de remoção. O `pip`/`setuptools`/`wheel` do build
+  passam a ser fixados por versão exata — com uma exceção
+  deliberada: a etapa de runtime mantém `setuptools==81.0.0`
+  (exceção E1, §5 — o `face-recognition-models` precisa do
+  `pkg_resources`, removido no setuptools 82).
+- **PinnedDependencies / pip sem hash**: `requirements.txt`
+  continua sendo a entrada curada (versionada com `==`), mas a
+  instalação passa a usar `requirements.lock` (gerado por
+  `pip-compile --generate-hashes`, 28 pacotes) com
+  `pip install --require-hashes`. As ferramentas de CI (`bandit`,
+  `pip-audit`, `pytest`, `pillow`, `numpy`) passam a ser instaladas
+  de `requirements-ci.txt`, também com hashes. O lockfile é
+  regenerado quando o `requirements.txt` muda (comando no cabeçalho
+  do arquivo).
+- **Semgrep (imagem sem pin)**: o container `semgrep/semgrep` do
+  job de Semgrep passa a ser fixado por digest
+  (`semgrep/semgrep@sha256:0c8dfa7a...`) — era o único
+  `unpinned-images` (alto) do zizmor.
+- **VulnerabilitiesID (setuptools 81.0.0)**: `osv-scanner.toml`
+  ao lado do `requirements.txt`, ignorando `PYSEC-2026-3447` e
+  `GHSA-xmj3-9gf7-h52w` com o motivo registrado (E1 — o pin 81.0.0
+  é obrigatório; as duas falhas são MEDIUM/LOW e, segundo a
+  documentação existente, afetam só macOS/Windows). É a remediação
+  que o próprio Scorecard indica.
+- **A34 (`actions.lock`)**: `.github/workflows/actions.lock` gerado
+  + job `lockfile` no CI (`gh actions-lock --verify`, bloqueante).
+- **A21 (teste adversário)**: `docs/TESTE-ADVERSARIO.md` + testes
+  executáveis em `tests/test_adversario.py` (83 testes). Nenhum
+  vetor encontrou falha real — os controles (P0 + pente fino) já
+  existiam e agora são provados a cada push (ver
+  `docs/TESTE-ADVERSARIO.md`).
+- **A26 (plano de incidente)**: `docs/INCIDENT-RESPONSE.md`.
+- **A25 (SBOM)**: já existia (Trivy, imagem CycloneDX) — mantido.
+- **THREAT-MODEL.md**: este documento passa a ser o canônico
+  (antes era `docs/threat-model.md`, minúsculo — a auditoria não o
+  encontrou pelo nome). O arquivo minúsculo foi removido para não
+  haver duas fontes que divergem.
+- **Scorecard (residual)**: após esta passada, restam por desenho
+  `Fuzzing`, `CIIBestPractices` e `CodeReview` (ver §8) +
+  `PinnedDependencies/pipCommand` (agora coberto por lockfile com
+  hashes — a confirmação é a próxima execução do Scorecard) +
+  `VulnerabilitiesID` (coberto pelo `osv-scanner.toml` acima).
+- **zizmor (A34)**: `artipacked` (9 ocorrências — checkouts sem
+  `persist-credentials: false`) corrigido; `unpinned-images`
+  (semgrep) corrigido pelo pin acima. Após as correções, nova
+  execução: 0 achados.

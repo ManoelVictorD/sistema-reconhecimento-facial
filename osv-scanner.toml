@@ -1,0 +1,18 @@
+# osv-scanner.toml — supressões do Scorecard/OSV-Scanner (VulnerabilitiesID).
+#
+# E1 (docs/THREAT-MODEL.md §5): o setuptools PRECISA ficar no 81.0.0 —
+# o face-recognition-models depende do `pkg_resources`, removido no
+# setuptools 82. As duas vulnerabilidades abaixo são MEDIUM/LOW e,
+# segundo a documentação do projeto, afetam só macOS/Windows — sem
+# efeito no Linux/Docker, que é onde o sistema roda. Prazo da exceção:
+# 2026-12-31 (reavaliar quando o face-recognition-models liberar o
+# pkg_resources ou quando houver substituto).
+# É a remediação que o próprio Scorecard indica para o VulnerabilitiesID.
+
+[[ignored]]
+id = "PYSEC-2026-3447"
+reason = "E1: setuptools 81.0.0 é pin obrigatório (pkg_resources); vuln MEDIUM, só macOS/Windows. Prazo 2026-12-31."
+
+[[ignored]]
+id = "GHSA-xmj3-9gf7-h52w"
+reason = "E1: setuptools 81.0.0 é pin obrigatório (pkg_resources); vuln LOW, só macOS/Windows. Prazo 2026-12-31."

@@ -64,11 +64,13 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.11"
+          python-version: "3.12"
       - name: Instalar dependências leves dos testes
-        run: pip install pytest pillow numpy
+        run: pip install --require-hashes -r requirements-ci.txt
       - name: Rodar a suíte (fumaça + re-teste + P1)
         run: python -m pytest tests/ -q
 
@@ -79,11 +81,13 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.11"
+          python-version: "3.12"
       - name: Instalar o Bandit
-        run: pip install bandit
+        run: pip install --require-hashes -r requirements-ci.txt
       - name: Rodar o Bandit (médio e acima)
         run: python -m bandit -r . -ll
 
@@ -93,9 +97,11 @@ jobs:
     permissions:
       contents: read
     container:
-      image: semgrep/semgrep
+      image: semgrep/semgrep@sha256:0c8dfa7aa1ca8c50233ec9110e8cd88d139dedd603d56507493f74c6f4b3e062
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Rodar o Semgrep (config auto)
         run: semgrep scan --config auto --error .
 
@@ -107,6 +113,8 @@ jobs:
       security-events: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Inicializar o CodeQL
         uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
@@ -126,11 +134,13 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.11"
+          python-version: "3.12"
       - name: Instalar o pip-audit
-        run: pip install pip-audit
+        run: pip install --require-hashes -r requirements-ci.txt
       # Bloqueante em qualquer vulnerabilidade conhecida no
       # requirements.txt. O pip-audit (2.x) NÃO tem filtro por
       # severidade (--severity/--fail-on não existem — verificado em
@@ -154,6 +164,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -165,6 +176,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Build image
         run: docker build -t sistema-reconhecimento-facial:ci .
       - name: Trivy image scan
@@ -183,6 +196,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Build image
         run: docker build -t sistema-reconhecimento-facial:ci .
       - name: Generate SBOM (CycloneDX)
@@ -196,3 +211,30 @@ jobs:
         with:
           name: sbom-cyclonedx
           path: sbom.cyclonedx.json
+
+  # ---------------------------------------------------------------------------
+  # Verificar actions.lock — o lockfile trava cada action pelo SHA do
+  # commit (A34, baseline v2.3). Se um workflow mudar de action/versão
+  # sem regenerar o lockfile, este job falha e o push não passa.
+  # Geração: python3 gen_actions_lock.py <repo> --out .github/workflows/actions.lock
+  # ---------------------------------------------------------------------------
+  lockfile:
+    name: Verificar actions.lock
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Install gh-actions-lock
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh extension install github/gh-actions-lock --pin v0.5.1
+
+      - name: Verify actions.lock
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh actions-lock --verify
