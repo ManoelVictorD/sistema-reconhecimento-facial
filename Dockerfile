@@ -53,7 +53,7 @@ RUN apt-get update \
         build-essential cmake libopenblas-dev liblapack-dev \
     && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.txt requirements.lock .
+COPY requirements.txt requirements.lock requirements-bootstrap.txt .
 # Remove o SBOM do pip (`pip/_vendor/bom.cdx.json`, CycloneDX): o pip
 # 26.x lista ali o setuptools 70.3.0 (dependência de build do próprio
 # pip), e o Trivy interpreta esse SBOM como pacotes instalados —
@@ -69,8 +69,11 @@ COPY requirements.txt requirements.lock .
 # vendorava 5.3.0/0.45.1, com CVE-2026-23949 e CVE-2026-24049 — Trivy
 # 2026-12-06). O pin também está no requirements.txt (dependência de
 # runtime); aqui ele garante que o dlib já compile com 81.0.0.
+# O bootstrap (pip/setuptools/wheel) vai por requirements-bootstrap.txt
+# COM hashes (--require-hashes): o `pip install` sem hash mantinha abertos
+# os alertas PinnedDependencies #27 (aqui) e #16 (runtime) do Scorecard.
 RUN python -m venv /opt/venv \
-    && /opt/venv/bin/pip install --upgrade pip "setuptools==81.0.0" wheel==0.48.0 \
+    && /opt/venv/bin/pip install --no-cache-dir --require-hashes -r requirements-bootstrap.txt \
     && /opt/venv/bin/pip install --no-build-isolation --require-hashes -r requirements.lock \
     && rm -f /opt/venv/lib/python3.12/site-packages/pip/_vendor/bom.cdx.json
 
@@ -87,13 +90,16 @@ WORKDIR /app
 
 # Atualiza os pacotes Debian da base (a imagem fixada por digest traz
 # versões com CVEs HIGH/CRITICAL já corrigidos no bookworm-security) e as
-# cópias de setuptools/wheel da imagem base. Remove ainda o SBOM do pip
+# cópias de pip/setuptools/wheel da imagem base. Remove ainda o SBOM do pip
 # da base (ver comentário no stage builder). Tudo como root, antes do
-# USER facial.
+# USER facial. O bootstrap vai por requirements-bootstrap.txt COM hashes
+# (--require-hashes): sem hash, o Scorecard mantinha aberto o alerta
+# PinnedDependencies #16.
+COPY requirements-bootstrap.txt /tmp/requirements-bootstrap.txt
 RUN apt-get update \
     && apt-get upgrade -y \
     && rm -rf /var/lib/apt/lists/* \
-    && pip install --no-cache-dir --upgrade setuptools==81.0.0 wheel==0.48.0 \
+    && pip install --no-cache-dir --require-hashes -r /tmp/requirements-bootstrap.txt \
     && rm -f /usr/local/lib/python3.12/site-packages/pip/_vendor/bom.cdx.json
 
 # Usuário não-root (uid fixo, sem shell de login).
