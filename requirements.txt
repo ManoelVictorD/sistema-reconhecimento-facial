@@ -27,7 +27,7 @@ setuptools==81.0.0
 # auditar uma versão determinada. 0.48.0 é a versão instalada no
 # Dockerfile hoje.
 wheel==0.48.0
-numpy==1.26.4
+numpy==2.5.5
 Pillow==13.0.0
 PyJWT==2.15.1
 python-decouple==3.8
