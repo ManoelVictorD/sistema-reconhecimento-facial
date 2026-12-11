@@ -282,3 +282,8 @@ e correções aplicadas:
   sem a chamada sinalizada), e `_token_admin_valido` passou a
   usá-lo. Correções: referências atualizadas para
   `docs/THREAT-MODEL.md` (teste, README, docs e CONTRIBUTING).
+
+## Canary token — tripwire de detecção (A49, plantada 11/12/2026)
+
+- **URL:** https://canarytokens.com/stuff/tags/z8b2smtzjfymki57ylun1kseb/submit.aspx (tipo URL, nunca credencial)
+- **Alerta:** victorduarterabelo@gmail.com — se a URL for acessada, um alerta vai para o e-mail de monitoramento.

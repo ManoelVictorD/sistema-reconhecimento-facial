@@ -172,6 +172,8 @@ locais. (Tornar as chaves obrigatórias — fail-closed quando
   nome de arquivo gerado (UUID) e exclusão após o processamento — inclusive
   quando a imagem é inválida (a foto nunca permanece em `fotos/`).
 - Vetores faciais salvos como JSON (sem `eval`).
+- **Canary token (A49):** tripwire de detecção — https://canarytokens.com/stuff/tags/z8b2smtzjfymki57ylun1kseb/submit.aspx — se alguém acessar essa URL, um alerta vai para o e-mail de monitoramento do mantenedor.
+
 - CSRF ativo em todos os formulários; cookies de sessão com `HttpOnly` e
   `SameSite=Lax`.
 - Redirecionamento após o login restrito a URLs internas (proteção contra
