@@ -213,6 +213,12 @@ locais. (Tornar as chaves obrigatórias — fail-closed quando
 - [CHANGELOG](CHANGELOG.md) — o que mudou por versão.
 - [CONTRIBUTING](CONTRIBUTING.md) — como contribuir.
 
+## Próximos passos / Roadmap
+
+- Liveness detection no cadastro/acesso (anti-foto de foto).
+- Relatórios de acesso exportáveis pelo admin (com trilha de auditoria).
+- Suporte a múltiplos administradores com papéis separados.
+
 ## Licença
 
 MIT — veja [LICENSE](LICENSE).

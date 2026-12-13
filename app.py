@@ -37,15 +37,15 @@ _ultima_limpeza = 0.0
 
 # --- Content Security Policy (Flask-Talisman) ------------------------------
 # ``'unsafe-inline'`` em style-src é necessário: os templates usam
-# atributos ``style="..."`` inline (gradientes por página). Scripts são
-# só os locais (``static/js``); fontes continuam no Google Fonts (link
-# pré-existente nos templates) — só essas duas origens de fonte são
-# permitidas. Nada de CDN para o resto: Pico.css é vendido em
-# ``static/css/`` e os ícones são SVG inline (Lucide).
+# atributos ``style="..."`` inline (gradientes por página). Scripts e
+# fontes são só locais (``static/js``, pilha de fontes do sistema) —
+# nenhuma origem externa (auditoria integral 13/12, A7: o Google Fonts
+# saiu, pois CSS dinâmico não aceita SRI). Nada de CDN: Pico.css é
+# vendido em ``static/css/`` e os ícones são SVG inline (Lucide).
 _CSP = {
     "default-src": "'self'",
-    "style-src": ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
-    "font-src": ["'self'", "https://fonts.gstatic.com"],
+    "style-src": ["'self'", "'unsafe-inline'"],
+    "font-src": "'self'",
     "script-src": "'self'",
     "img-src": ["'self'", "data:"],
     "connect-src": "'self'",
