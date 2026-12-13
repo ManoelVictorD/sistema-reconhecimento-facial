@@ -1,0 +1,9 @@
+# requirements-model-scan.txt — picklescan com hash
+# (pip --require-hashes), para o workflow model-scan.yml (auditoria
+# 13/12, item 2: nada de `pip install picklescan` sem pin/hash no CI).
+# picklescan não tem dependências obrigatórias (só o extra [7z], não
+# usado), então o fechamento é só ele. Hash verificado localmente com
+# `pip download picklescan` + sha256sum em 2026-12-13.
+# Regenerar quando a versão mudar.
+picklescan==1.0.5 \
+    --hash=sha256:2abb3d4959a7ee9ccb1e1296db7c56f624bf6d345b93a0a9cf4185bc650dc2fd

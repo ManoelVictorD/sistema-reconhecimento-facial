@@ -50,6 +50,13 @@ MAX_TENTATIVAS_LOGIN = 5
 BLOQUEIO_LOGIN_SEGUNDOS = 300  # 5 minutos (primeiro bloqueio)
 BLOQUEIO_MAXIMO_SEGUNDOS = 3600  # 1 hora (teto do bloqueio progressivo)
 MAX_NOME_USUARIO = 100  # caracteres (validação de entrada do cadastro)
+# Poda do contador de falhas por IP (auditoria 13/12, item 3): sem poda,
+# cada IP distinto virava uma entrada para sempre no processo. Entrada
+# sem bloqueio ativo e sem falha há RETENCAO é removida; acima do teto
+# de IPs, as entradas mais antigas (sem bloqueio primeiro) são despejadas.
+MAX_IPS_TENTATIVAS_LOGIN = 10_000
+RETENCAO_TENTATIVAS_LOGIN_SEGUNDOS = 24 * 3600  # 24 h
+_PODA_TENTATIVAS_INTERVALO_SEGUNDOS = 60  # varredura no máximo 1x/min
 
 # Tentativas de login por IP (memória do processo). Atrás de um proxy
 # reverso, configure TRUSTED_PROXIES (ver app.py) para que o
@@ -60,6 +67,7 @@ MAX_NOME_USUARIO = 100  # caracteres (validação de entrada do cadastro)
 # persistente em SQLite (ver ``register_routes``), que sobrevive a
 # reinícios e vale para todos os workers.
 _tentativas_login: dict = {}
+_ultima_poda_tentativas_login: float = 0.0
 
 # Rate limiting (Flask-Limiter, backend persistente em SQLite — ver
 # ``limiter_storage.py``). Padrão: ``instance/limiter.db``; sobrescreva
@@ -194,6 +202,55 @@ def login_required(f):
     return decorated_function
 
 
+def _podar_tentativas_login(
+    agora: float | None = None, forcar: bool = False, proteger: str | None = None
+) -> None:
+    """Remove entradas velhas do contador e impõe o teto de IPs.
+
+    Remove quem não está bloqueado e não falha há mais de
+    RETENCAO_TENTATIVAS_LOGIN_SEGUNDOS (o histórico de bloqueios
+    progressivos só é esquecido depois dessa janela). Se ainda assim
+    passar de MAX_IPS_TENTATIVAS_LOGIN, despeja as entradas mais
+    antigas — primeiro as sem bloqueio ativo, por última falha; só
+    despeja bloqueada se todas estiverem bloqueadas (teto de memória
+    vence, e o Flask-Limiter persistente continua sendo a 1ª camada).
+    A varredura roda no máximo 1x/min, salvo ``forcar`` (testes/teto).
+    """
+    global _ultima_poda_tentativas_login
+    agora = time.time() if agora is None else agora
+    if (
+        not forcar
+        and len(_tentativas_login) <= MAX_IPS_TENTATIVAS_LOGIN
+        and agora - _ultima_poda_tentativas_login < _PODA_TENTATIVAS_INTERVALO_SEGUNDOS
+    ):
+        return
+    _ultima_poda_tentativas_login = agora
+    expirados = [
+        ip
+        for ip, registro in _tentativas_login.items()
+        if registro.get("bloqueado_ate", 0) <= agora
+        and agora - registro.get("ultima_falha", registro.get("bloqueado_ate", 0))
+        > RETENCAO_TENTATIVAS_LOGIN_SEGUNDOS
+    ]
+    for ip in expirados:
+        del _tentativas_login[ip]
+    excesso = len(_tentativas_login) - MAX_IPS_TENTATIVAS_LOGIN
+    if excesso > 0:
+        ordenados = sorted(
+            (
+                item
+                for item in _tentativas_login.items()
+                if item[0] != proteger
+            ),
+            key=lambda item: (
+                item[1].get("bloqueado_ate", 0) > agora,
+                item[1].get("ultima_falha", item[1].get("bloqueado_ate", 0)),
+            ),
+        )
+        for ip, _registro in ordenados[:excesso]:
+            del _tentativas_login[ip]
+
+
 def _login_bloqueado(ip: str) -> bool:
     registro = _tentativas_login.get(ip)
     if not registro:
@@ -208,10 +265,13 @@ def _login_bloqueado(ip: str) -> bool:
 
 
 def _registrar_falha_login(ip: str) -> None:
+    agora = time.time()
+    _podar_tentativas_login(agora)
     registro = _tentativas_login.setdefault(
-        ip, {"falhas": 0, "bloqueado_ate": 0, "bloqueios": 0}
+        ip, {"falhas": 0, "bloqueado_ate": 0, "bloqueios": 0, "ultima_falha": agora}
     )
     registro["falhas"] += 1
+    registro["ultima_falha"] = agora
     if registro["falhas"] >= MAX_TENTATIVAS_LOGIN:
         # Bloqueio PROGRESSIVO (camada adicional 2026-12-06): a duração
         # dobra a cada bloqueio (5, 10, 20, 40 min) até o teto de 1 h.
@@ -222,7 +282,9 @@ def _registrar_falha_login(ip: str) -> None:
             BLOQUEIO_LOGIN_SEGUNDOS * (2 ** (registro["bloqueios"] - 1)),
             BLOQUEIO_MAXIMO_SEGUNDOS,
         )
-        registro["bloqueado_ate"] = time.time() + duracao
+        registro["bloqueado_ate"] = agora + duracao
+    if len(_tentativas_login) > MAX_IPS_TENTATIVAS_LOGIN:
+        _podar_tentativas_login(agora, forcar=True, proteger=ip)
 
 
 def _codigo_mfa_valido(codigo: str) -> bool:

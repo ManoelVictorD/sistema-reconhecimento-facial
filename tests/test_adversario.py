@@ -504,3 +504,49 @@ def test_health_nao_exige_autenticacao(client):
     resposta = client.get("/health")
     assert resposta.status_code == 200
     assert json.loads(resposta.data)["status"] == "ok"
+
+
+# ---------------------------------------------------------------------------
+# Auditoria 13/12, item 3 — poda do contador de falhas de login por IP:
+# IPs distintos não podem acumular para sempre no processo.
+# ---------------------------------------------------------------------------
+def test_poda_tentativas_login_remove_entradas_velhas_e_respeita_teto(monkeypatch):
+    import time as _time
+
+    agora = _time.time()
+    velho = agora - routes_module.RETENCAO_TENTATIVAS_LOGIN_SEGUNDOS - 1
+    routes_module._tentativas_login.update(
+        {
+            # Sem bloqueio e sem falha há mais que a retenção: sai.
+            "10.0.0.1": {"falhas": 2, "bloqueado_ate": 0, "bloqueios": 0, "ultima_falha": velho},
+            # Bloqueio ativo: fica, mesmo com última falha velha.
+            "10.0.0.2": {
+                "falhas": 5,
+                "bloqueado_ate": agora + 600,
+                "bloqueios": 1,
+                "ultima_falha": velho,
+            },
+            # Falha recente: fica (histórico progressivo preservado).
+            "10.0.0.3": {"falhas": 1, "bloqueado_ate": 0, "bloqueios": 0, "ultima_falha": agora},
+        }
+    )
+    routes_module._podar_tentativas_login(agora, forcar=True)
+    assert "10.0.0.1" not in routes_module._tentativas_login
+    assert "10.0.0.2" in routes_module._tentativas_login
+    assert "10.0.0.3" in routes_module._tentativas_login
+
+    # Teto duro de IPs: despeja os mais antigos sem bloqueio primeiro e
+    # nunca o IP que acabou de falhar.
+    monkeypatch.setattr(routes_module, "MAX_IPS_TENTATIVAS_LOGIN", 3)
+    routes_module._tentativas_login.clear()
+    for i in range(3):
+        routes_module._tentativas_login[f"10.0.1.{i}"] = {
+            "falhas": 1,
+            "bloqueado_ate": 0,
+            "bloqueios": 0,
+            "ultima_falha": agora - 100 + i,
+        }
+    routes_module._registrar_falha_login("10.0.1.99")
+    assert len(routes_module._tentativas_login) == 3
+    assert "10.0.1.99" in routes_module._tentativas_login
+    assert "10.0.1.0" not in routes_module._tentativas_login

@@ -28,6 +28,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install --require-hashes -r requirements-ci.txt
-      - run: pip install flask==3.1.3
-      - run: pip install atheris
+      # atheris + Flask pinados com hash (requirements-fuzz.txt) —
+      # nenhum pip install sem --require-hashes neste workflow.
+      - run: pip install --require-hashes -r requirements-fuzz.txt
       - run: python fuzz/fuzz_target.py fuzz/corpus -max_total_time=60 -rss_limit_mb=2048
