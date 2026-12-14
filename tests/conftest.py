@@ -731,6 +731,8 @@ os.environ.setdefault("SECRET_KEY", "chave-de-teste-" + "x" * 32)
 os.environ.setdefault("JWT_SECRET_KEY", "jwt-de-teste-" + "y" * 32)
 os.environ.setdefault("ADMIN_USERNAME", ADMIN_USERNAME)
 os.environ.setdefault("ADMIN_PASSWORD_HASH", ADMIN_PASSWORD_HASH)
+# Chave de cifra da biometria (B4/B7): só de teste, 32 bytes em base64url.
+os.environ.setdefault("BIOMETRIC_ENCRYPTION_KEY", "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s=")
 
 # ---------------------------------------------------------------------------
 # Isolamento: banco SQLite e fotos/ dos testes vivem em /tmp próprio
@@ -768,6 +770,8 @@ def client(monkeypatch):
     monkeypatch.setenv("JWT_SECRET_KEY", "jwt-de-teste-" + "y" * 32)
     monkeypatch.setenv("ADMIN_USERNAME", ADMIN_USERNAME)
     monkeypatch.setenv("ADMIN_PASSWORD_HASH", ADMIN_PASSWORD_HASH)
+    monkeypatch.setenv("BIOMETRIC_ENCRYPTION_KEY", "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s=")
+    models._chave_biometrica_cache = None
     monkeypatch.delenv("TRUSTED_PROXIES", raising=False)
     # P1: por padrão o MFA fica DESLIGADO nos testes (segredo ausente);
     # os testes de MFA ligam-no com monkeypatch.setenv. O storage do

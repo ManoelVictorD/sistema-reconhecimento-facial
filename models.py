@@ -6,8 +6,16 @@ Responsabilidades:
 - Criar o schema (tabelas ``usuarios`` e ``logs_acesso``).
 - Fornecer conexões com acesso por nome de coluna (``sqlite3.Row``).
 
-Os vetores faciais (encodings) são armazenados como JSON (texto) — nunca
-com ``eval`` — e representam dado pessoal sensível (biometria, LGPD art. 11).
+Os vetores faciais (encodings) representam dado pessoal sensível
+(biometria, LGPD art. 11) e são gravados CIFRADOS em repouso
+(AES-256-GCM, nonce aleatório por registro, chave fora do banco em
+``BIOMETRIC_ENCRYPTION_KEY``) — nunca em texto puro, nunca com ``eval``
+(auditoria quíntupla 14/12/2026, B4/B7). Hash não serve aqui: o acesso
+compara o vetor por tolerância (distância), então a cifra precisa ser
+reversível para quem tem a chave — e inútil para quem só tem o arquivo
+do banco. Linhas legadas em JSON puro são migradas na inicialização
+(``init_db``) quando a chave está configurada; sem chave, o cadastro
+falha fechado em vez de gravar biometria em claro.
 
 A tabela ``tokens_revogados`` é a blocklist de JWT (revogação no
 logout, pente fino final 2026-12-06): guarda o ``jti`` do token e a
@@ -16,9 +24,15 @@ sua expiração; entradas expiradas são purgadas periodicamente por
 ``app.py``).
 """
 
+import base64
+import binascii
+import json
 import os
 import sqlite3
 import time
+import warnings
+
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 INSTANCE_DIR = os.path.join(BASE_DIR, "instance")
@@ -29,6 +43,92 @@ DB_PATH = os.path.join(INSTANCE_DIR, "banco_de_dados.db")
 # em ``app.py``). Ver ``docs/privacidade-lgpd.md`` para a política completa
 # (encodings: excluídos no ato da remoção do usuário, sem prazo residual).
 RETENCAO_LOGS_DIAS = 180
+
+
+# ---------------------------------------------------------------------------
+# Cifra em repouso do encoding facial (B4/B7 — LGPD art. 11)
+# ---------------------------------------------------------------------------
+# Formato gravado: "v1:" + base64url(nonce[12] || AES-256-GCM(JSON)).
+# A chave (32 bytes, base64url) vive SÓ no ambiente
+# (BIOMETRIC_ENCRYPTION_KEY), nunca no banco nem no repositório. Perder a
+# chave = encodings irrecuperáveis (recadastrar os usuários); vazar o
+# arquivo .db sem a chave não expõe a biometria.
+_PREFIXO_CIFRADO = "v1:"
+_AAD_ENCODING = b"sistema-reconhecimento-facial:encoding_rosto:v1"
+_chave_biometrica_cache: bytes | None = None
+
+
+def _chave_biometrica() -> bytes:
+    """Lê e valida BIOMETRIC_ENCRYPTION_KEY (32 bytes em base64url)."""
+    global _chave_biometrica_cache
+    if _chave_biometrica_cache is not None:
+        return _chave_biometrica_cache
+    bruto = os.environ.get("BIOMETRIC_ENCRYPTION_KEY", "").strip()
+    if not bruto:
+        raise RuntimeError(
+            "BIOMETRIC_ENCRYPTION_KEY não definida: sem a chave o encoding "
+            "facial não é gravado (falha fechada — biometria nunca em "
+            "texto puro). Gere com: python -c \"import os,base64;"
+            "print(base64.urlsafe_b64encode(os.urandom(32)).decode())\""
+        )
+    try:
+        chave = base64.urlsafe_b64decode(bruto + "=" * (-len(bruto) % 4))
+    except (binascii.Error, ValueError) as exc:
+        raise RuntimeError("BIOMETRIC_ENCRYPTION_KEY inválida (base64url)") from exc
+    if len(chave) != 32:
+        raise RuntimeError(
+            "BIOMETRIC_ENCRYPTION_KEY deve ter 32 bytes (AES-256) em base64url"
+        )
+    _chave_biometrica_cache = chave
+    return chave
+
+
+def cifrar_encoding(encoding: list) -> str:
+    """Cifra o vetor facial para gravar em ``usuarios.encoding_rosto``."""
+    nonce = os.urandom(12)
+    texto = json.dumps([float(v) for v in encoding]).encode("utf-8")
+    cifrado = AESGCM(_chave_biometrica()).encrypt(nonce, texto, _AAD_ENCODING)
+    return _PREFIXO_CIFRADO + base64.urlsafe_b64encode(nonce + cifrado).decode("ascii")
+
+
+def decifrar_encoding(valor: str) -> list:
+    """Decifra o vetor gravado. Linha legada (JSON puro, pré-cifra) é
+    aceita só para leitura/migração — ``init_db`` a recifra na subida
+    quando a chave existe. Valor adulterado levanta exceção (GCM)."""
+    if isinstance(valor, str) and valor.startswith(_PREFIXO_CIFRADO):
+        dados = base64.urlsafe_b64decode(valor[len(_PREFIXO_CIFRADO):])
+        nonce, cifrado = dados[:12], dados[12:]
+        texto = AESGCM(_chave_biometrica()).decrypt(nonce, cifrado, _AAD_ENCODING)
+        return json.loads(texto.decode("utf-8"))
+    return json.loads(valor)
+
+
+def _migrar_encodings_legados(conn: sqlite3.Connection) -> int:
+    """Recifra linhas legadas em JSON puro. Sem chave: avisa e não toca
+    (o cadastro novo continua falhando fechado). Devolve quantas migrou."""
+    linhas = conn.execute(
+        "SELECT id, encoding_rosto FROM usuarios WHERE encoding_rosto NOT LIKE ?",
+        (_PREFIXO_CIFRADO + "%",),
+    ).fetchall()
+    if not linhas:
+        return 0
+    try:
+        _chave_biometrica()
+    except RuntimeError:
+        warnings.warn(
+            f"{len(linhas)} encoding(s) facial(is) legado(s) em texto puro "
+            "e BIOMETRIC_ENCRYPTION_KEY ausente: defina a chave para migrar "
+            "para cifra em repouso (LGPD art. 11).",
+            stacklevel=2,
+        )
+        return 0
+    for linha in linhas:
+        conn.execute(
+            "UPDATE usuarios SET encoding_rosto = ? WHERE id = ?",
+            (cifrar_encoding(json.loads(linha["encoding_rosto"])), linha["id"]),
+        )
+    conn.commit()
+    return len(linhas)
 
 
 def _ensure_instance_dir() -> None:
@@ -87,6 +187,7 @@ def init_db() -> None:
             """
         )
         conn.commit()
+        _migrar_encodings_legados(conn)
 
 
 def revogar_token(jti: str, exp: float) -> None:

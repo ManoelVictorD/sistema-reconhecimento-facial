@@ -32,7 +32,13 @@ from werkzeug.security import check_password_hash, generate_password_hash
 # no ``limits`` (ver limiter_storage.py), sem o qual o ``storage_uri``
 # abaixo seria rejeitado como desconhecido.
 from limiter_storage import SQLiteStorage  # noqa: F401
-from models import get_db_connection, revogar_token, token_revogado
+from models import (
+    cifrar_encoding,
+    decifrar_encoding,
+    get_db_connection,
+    revogar_token,
+    token_revogado,
+)
 from utils import (
     arquivo_permitido,
     nome_arquivo_seguro,
@@ -450,7 +456,7 @@ def register_routes(app):
                 with get_db_connection() as conn:
                     conn.execute(
                         "INSERT INTO usuarios (nome, encoding_rosto) VALUES (?, ?)",
-                        (nome, json.dumps(encoding_rosto)),
+                        (nome, cifrar_encoding(encoding_rosto)),  # biometria cifrada em repouso (B4/B7)
                     )
                     conn.commit()
                 flash(f'Usuário "{nome}" cadastrado com sucesso!', "success")
@@ -490,7 +496,16 @@ def register_routes(app):
                         "SELECT id, nome, encoding_rosto FROM usuarios"
                     ).fetchall()
                 for usuario in usuarios:
-                    encoding_banco = np.array(json.loads(usuario["encoding_rosto"]))
+                    try:
+                        encoding_banco = np.array(
+                            decifrar_encoding(usuario["encoding_rosto"])
+                        )
+                    except Exception:  # registro adulterado/sem chave: pula, não derruba o acesso
+                        current_app.logger.warning(
+                            "encoding_rosto ilegível (id=%s) — registro ignorado",
+                            usuario["id"],
+                        )
+                        continue
                     if face_recognition.compare_faces(
                         [encoding_banco], encoding, tolerance=TOLERANCIA_RECONHECIMENTO
                     )[0]:
