@@ -777,6 +777,10 @@ def client(monkeypatch):
     # os testes de MFA ligam-no com monkeypatch.setenv. O storage do
     # Limiter aponta para um arquivo temporário (nunca o instance/ do repo).
     monkeypatch.delenv("ADMIN_TOTP_SECRET", raising=False)
+    # Harness é desenvolvimento sinalizado: sem isso o login admin é
+    # recusado por falta de MFA (fail-closed). Testes de MFA ligam o
+    # segredo; o teste do fail-closed desliga esta flag.
+    monkeypatch.setenv("MODO_DESENVOLVIMENTO_SEM_MFA", "true")
     monkeypatch.setenv(
         "RATELIMIT_STORAGE_URI",
         "sqlite://" + os.path.join(_TEST_DIR, "limiter.db"),
@@ -826,12 +830,17 @@ def fotos_vazias():
 
 
 def cadastrar(client, nome="Maria Silva", imagem=None, filename="foto.png"):
-    """POST /cadastro com uma imagem válida; devolve a resposta."""
+    """POST /cadastro autenticado como admin, com consentimento registrado."""
     if imagem is None:
         imagem = make_image_bytes()
+    login_admin(client)
     return client.post(
         "/cadastro",
-        data={"nome": nome, "foto": (io.BytesIO(imagem), filename)},
+        data={
+            "nome": nome,
+            "foto": (io.BytesIO(imagem), filename),
+            "consentimento": "aceito",
+        },
     )
 
 

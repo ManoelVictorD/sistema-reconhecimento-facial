@@ -155,7 +155,10 @@ def init_db() -> None:
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 nome TEXT NOT NULL,
                 encoding_rosto TEXT NOT NULL,
-                data_cadastro TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                data_cadastro TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                consentimento_base_legal TEXT,
+                consentimento_versao_termo TEXT,
+                consentimento_em TEXT
             )
             """
         )
@@ -186,6 +189,16 @@ def init_db() -> None:
             )
             """
         )
+        # Migração idempotente: bancos antigos ganham as colunas de
+        # consentimento (LGPD art. 11) sem perder cadastros.
+        colunas = {row[1] for row in cursor.execute("PRAGMA table_info(usuarios)")}
+        for coluna in (
+            "consentimento_base_legal",
+            "consentimento_versao_termo",
+            "consentimento_em",
+        ):
+            if coluna not in colunas:
+                cursor.execute(f"ALTER TABLE usuarios ADD COLUMN {coluna} TEXT")
         conn.commit()
         _migrar_encodings_legados(conn)
 

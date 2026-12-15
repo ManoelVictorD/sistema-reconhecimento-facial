@@ -52,9 +52,11 @@ def test_f1_salvar_upload_invalid_image_deletes_file(client, fotos_dir):
 
 
 def test_f1_invalid_image_via_cadastro(client):
+    login_admin(client)
     resp = client.post(
         "/cadastro",
-        data={"nome": "Maria Silva", "foto": (io.BytesIO(make_invalid_image_bytes()), "foto.jpg")},
+        data={"nome": "Maria Silva", "foto": (io.BytesIO(make_invalid_image_bytes()), "foto.jpg"),
+              "consentimento": "aceito"},
     )
     assert resp.status_code == 302
     assert any("não é uma imagem válida" in m for m in client.flashed_messages())
@@ -90,16 +92,19 @@ def test_f1_acesso_success_deletes_and_authenticates(client):
 
 
 def test_f1_no_file_selected(client):
-    resp = client.post("/cadastro", data={"nome": "Maria Silva"})
+    login_admin(client)
+    resp = client.post("/cadastro", data={"nome": "Maria Silva", "consentimento": "aceito"})
     assert any("Nenhuma foto selecionada" in m for m in client.flashed_messages())
     assert contar_usuarios() == 0
     assert fotos_vazias()
 
 
 def test_f1_partial_save_failure_deletes_file(client):
+    login_admin(client)
     resp = client.post(
         "/cadastro",
-        data={"nome": "Maria Silva", "foto": _FailingSaveFile("foto.jpg")},
+        data={"nome": "Maria Silva", "foto": _FailingSaveFile("foto.jpg"),
+              "consentimento": "aceito"},
     )
     assert any("Erro durante o processamento" in m for m in client.flashed_messages())
     assert contar_usuarios() == 0

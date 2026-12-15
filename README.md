@@ -9,6 +9,14 @@ logs de acesso.
 > adequada e consentimento, em ambiente controlado, e nunca exponha o
 > banco de dados ou o painel administrativo à internet sem HTTPS e
 > controles de acesso.
+>
+> **Demonstração controlada (sem prova de vida):** o acesso é por foto
+> enviada — quem tiver uma foto frontal da pessoa cadastrada pode ser
+> reconhecido como ela. Não use como fator único de acesso em ambiente
+> real; o cadastro é feito só por administrador autenticado, com
+> consentimento específico registrado (base legal, versão do termo e
+> instante), e o MFA do admin é obrigatório fora de desenvolvimento
+> explicitamente sinalizado.
 
 ## Funcionalidades
 
@@ -132,7 +140,7 @@ Acesse http://127.0.0.1:5001 — a página inicial é a verificação biométric
 | --- | --- | --- |
 | `SECRET_KEY` | Recomendada* | Chave da sessão Flask (gere com `secrets.token_hex(32)`) |
 | `JWT_SECRET_KEY` | Recomendada* | Chave de assinatura dos tokens JWT do admin |
-| `ADMIN_TOTP_SECRET` | Não | Segredo base32 do MFA TOTP do admin — sem ele, o login é só senha (com aviso no log); ver `docs/mfa-admin.md` |
+| `ADMIN_TOTP_SECRET` | Não | Segredo base32 do MFA TOTP do admin — **obrigatório**: sem ele o login admin é recusado, salvo `MODO_DESENVOLVIMENTO_SEM_MFA=true` em desenvolvimento sinalizado; ver `docs/mfa-admin.md` |
 | `ADMIN_USERNAME` | Não (padrão: `admin`) | Usuário do login administrativo |
 | `ADMIN_PASSWORD_HASH` | Sim | Hash Werkzeug da senha do admin — sem ele, o login admin fica desabilitado |
 | `FLASK_DEBUG` | Não (padrão: `False`) | Ativa o modo debug — nunca em produção |

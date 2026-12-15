@@ -32,9 +32,11 @@ colhido **antes** do cadastro, de forma específica, destacada e
 revogável a qualquer momento. Sem consentimento (ou outra base do
 art. 11 aplicável ao caso concreto), **não cadastre ninguém**.
 
-O operador (controlador) deve registrar como o consentimento foi
-colhido (ex.: termo assinado, aceite no formulário) — o sistema não
-registra o consentimento em si; ele registra o cadastro.
+Desde a auditoria quíntupla de 15/12/2026, o cadastro é feito apenas
+por administrador autenticado e o sistema **registra o consentimento**:
+base legal, versão do termo (`termo-biometria-v1-2026-12-15`) e instante
+do aceite ficam gravados no cadastro; sem o aceite destacado no
+formulário, o cadastro é recusado antes de salvar a foto.
 
 ## 3. Princípios (art. 6º) — como o sistema os atende
 

@@ -56,6 +56,7 @@ MAX_TENTATIVAS_LOGIN = 5
 BLOQUEIO_LOGIN_SEGUNDOS = 300  # 5 minutos (primeiro bloqueio)
 BLOQUEIO_MAXIMO_SEGUNDOS = 3600  # 1 hora (teto do bloqueio progressivo)
 MAX_NOME_USUARIO = 100  # caracteres (validação de entrada do cadastro)
+VERSAO_TERMO_CONSENTIMENTO = "termo-biometria-v1-2026-12-15"
 # Poda do contador de falhas por IP (auditoria 13/12, item 3): sem poda,
 # cada IP distinto virava uma entrada para sempre no processo. Entrada
 # sem bloqueio ativo e sem falha há RETENCAO é removida; acima do teto
@@ -434,10 +435,24 @@ def register_routes(app):
 
     @app.route("/cadastro", methods=["GET", "POST"])
     @limiter.limit("20 per minute", methods=["POST"])
+    @login_required
     def cadastro():
+        # Cadastro biométrico NÃO é aberto: só administrador autenticado
+        # cadastra, e só com consentimento específico e destacado do
+        # titular (LGPD art. 11, I), registrado no banco com base legal,
+        # versão do termo e instante do aceite. Sem aceite válido, a foto
+        # nem é salva. (Auditoria quíntupla 15/12/2026.)
         if request.method == "POST":
             nome = (request.form.get("nome") or "").strip()
             foto = request.files.get("foto")
+            if request.form.get("consentimento") != "aceito":
+                flash(
+                    "Cadastro recusado: é obrigatório o consentimento específico "
+                    "e destacado do titular para tratar a biometria (LGPD art. 11).",
+                    "error",
+                )
+                registrar_log("CADASTRO", "FALHA", "Sem consentimento registrado")
+                return redirect(url_for("cadastro"))
             caminho_foto = None
             try:
                 if not nome or len(nome) < 3 or len(nome) > MAX_NOME_USUARIO:
@@ -455,8 +470,16 @@ def register_routes(app):
                 current_app.logger.info("Cadastro: rosto processado em %.2fs", tempo)
                 with get_db_connection() as conn:
                     conn.execute(
-                        "INSERT INTO usuarios (nome, encoding_rosto) VALUES (?, ?)",
-                        (nome, cifrar_encoding(encoding_rosto)),  # biometria cifrada em repouso (B4/B7)
+                        "INSERT INTO usuarios (nome, encoding_rosto, "
+                        "consentimento_base_legal, consentimento_versao_termo, "
+                        "consentimento_em) VALUES (?, ?, ?, ?, ?)",
+                        (
+                            nome,
+                            cifrar_encoding(encoding_rosto),  # biometria cifrada em repouso (B4/B7)
+                            "consentimento (LGPD art. 11, I)",
+                            VERSAO_TERMO_CONSENTIMENTO,
+                            datetime.now(timezone.utc).isoformat(),
+                        ),
                     )
                     conn.commit()
                 flash(f'Usuário "{nome}" cadastrado com sucesso!', "success")
@@ -609,8 +632,23 @@ def register_routes(app):
                     session["mfa_token"] = token
                     session["mfa_next"] = _destino_redirect_seguro(proximo)
                     return redirect(url_for("admin_mfa"))
+                if config("MODO_DESENVOLVIMENTO_SEM_MFA", default="") != "true":
+                    # Fail-closed (B1): painel que lista/remove biometria
+                    # não abre só com senha. A única exceção é o modo de
+                    # desenvolvimento explicitamente sinalizado.
+                    current_app.logger.error(
+                        "Login admin recusado: ADMIN_TOTP_SECRET ausente e "
+                        "MODO_DESENVOLVIMENTO_SEM_MFA não sinalizado"
+                    )
+                    registrar_log("ACESSO", "FALHA", "MFA do admin não configurado")
+                    flash(
+                        "Configuração incompleta: o segundo fator do "
+                        "administrador (ADMIN_TOTP_SECRET) é obrigatório.",
+                        "error",
+                    )
+                    return render_template("admin_login.html")
                 current_app.logger.warning(
-                    "MFA do admin não configurado (ADMIN_TOTP_SECRET ausente)"
+                    "MFA do admin desligado pelo modo de desenvolvimento sinalizado"
                 )
                 session["jwt_token"] = token
                 session["is_admin"] = True
@@ -630,7 +668,8 @@ def register_routes(app):
         """Segundo fator do login admin (TOTP, 6 dígitos).
 
         Só existe quando ADMIN_TOTP_SECRET está configurado; sem ele, o
-        login admin vai direto ao painel (com aviso no log). O código é
+        login admin é recusado (fail-closed), salvo modo de
+        desenvolvimento explicitamente sinalizado. O código é
         verificado com tolerância de 1 janela (30 s para cada lado).
         """
         if not session.get("mfa_pendente"):
@@ -681,6 +720,13 @@ def register_routes(app):
     @login_required
     def remover_usuario(usuario_id):
         with get_db_connection() as conn:
+            # Logs do titular são anonimizados antes da remoção (FK +
+            # LGPD: nome/IP não ficam ligados a quem foi removido).
+            conn.execute(
+                "UPDATE logs_acesso SET usuario_id = NULL, nome_usuario = NULL "
+                "WHERE usuario_id = ?",
+                (usuario_id,),
+            )
             cursor = conn.execute("DELETE FROM usuarios WHERE id = ?", (usuario_id,))
             conn.commit()
             removido = cursor.rowcount > 0
@@ -725,6 +771,17 @@ def register_routes(app):
     def dashboard():
         if "user_id" not in session:
             flash("Autentique-se com seu rosto para acessar o painel.", "error")
+            return redirect(url_for("acesso"))
+        # Sessão revalidada contra o banco: usuário removido pelo admin
+        # perde o acesso na requisição seguinte, não só na expiração.
+        with get_db_connection() as conn:
+            existe = conn.execute(
+                "SELECT 1 FROM usuarios WHERE id = ?", (session["user_id"],)
+            ).fetchone()
+        if not existe:
+            session.pop("user_id", None)
+            session.pop("user_nome", None)
+            flash("Seu cadastro foi removido. Autentique-se novamente.", "error")
             return redirect(url_for("acesso"))
         return render_template("dashboard.html", nome_usuario=session.get("user_nome"))
 

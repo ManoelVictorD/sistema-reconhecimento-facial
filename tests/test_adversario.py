@@ -23,10 +23,12 @@ import zlib
 
 import pytest
 
+import models
 import routes as routes_module
 from conftest import (
     ADMIN_PASSWORD,
     ADMIN_USERNAME,
+    cadastrar,
     contar_usuarios,
     login_admin,
     make_image_bytes,
@@ -110,9 +112,11 @@ def _flash_contendo(client, texto):
 def _cadastrar(client, nome, imagem=None, filename="foto.png"):
     if imagem is None:
         imagem = make_image_bytes()
+    login_admin(client)
     return client.post(
         "/cadastro",
-        data={"nome": nome, "foto": (io.BytesIO(imagem), filename)},
+        data={"nome": nome, "foto": (io.BytesIO(imagem), filename),
+              "consentimento": "aceito"},
     )
 
 
@@ -250,7 +254,8 @@ def test_upload_bomba_de_descompressao_rejeitada(client, largura, altura):
 
 
 def test_upload_sem_arquivo_rejeitado(client):
-    resposta = client.post("/cadastro", data={"nome": "Maria Silva"})
+    login_admin(client)
+    resposta = client.post("/cadastro", data={"nome": "Maria Silva", "consentimento": "aceito"})
     assert _flash_contendo(client, "Nenhuma foto selecionada")
     assert contar_usuarios() == 0
 
@@ -550,3 +555,66 @@ def test_poda_tentativas_login_remove_entradas_velhas_e_respeita_teto(monkeypatc
     assert len(routes_module._tentativas_login) == 3
     assert "10.0.1.99" in routes_module._tentativas_login
     assert "10.0.1.0" not in routes_module._tentativas_login
+
+
+# ---------------------------------------------------------------------------
+# Auditoria quíntupla 15/12/2026: cadastro fechado, consentimento, MFA, sessão
+# ---------------------------------------------------------------------------
+def test_cadastro_sem_admin_nao_cria_usuario(client):
+    resp = client.post(
+        "/cadastro",
+        data={"nome": "Maria Silva",
+              "foto": (io.BytesIO(make_image_bytes()), "foto.png"),
+              "consentimento": "aceito"},
+    )
+    assert resp.status_code == 302
+    assert "/admin_login" in (resp.location or "")
+    assert contar_usuarios() == 0
+
+
+def test_cadastro_admin_sem_consentimento_nao_cria_usuario(client):
+    login_admin(client)
+    resp = client.post(
+        "/cadastro",
+        data={"nome": "Maria Silva",
+              "foto": (io.BytesIO(make_image_bytes()), "foto.png")},
+    )
+    assert resp.status_code == 302
+    assert contar_usuarios() == 0
+    assert _flash_contendo(client, "consentimento")
+
+
+def test_cadastro_com_consentimento_grava_base_legal_termo_e_instante(client):
+    cadastrar(client, nome="Maria Silva")
+    with models.get_db_connection() as conn:
+        row = conn.execute(
+            "SELECT consentimento_base_legal, consentimento_versao_termo, "
+            "consentimento_em FROM usuarios"
+        ).fetchone()
+    assert "art. 11" in row[0]
+    assert row[1] == "termo-biometria-v1-2026-12-15"
+    assert row[2]
+
+
+def test_login_admin_sem_mfa_e_sem_dev_sinalizado_e_recusado(client, monkeypatch):
+    monkeypatch.delenv("MODO_DESENVOLVIMENTO_SEM_MFA", raising=False)
+    resp = login_admin(client)
+    assert resp.status_code == 200
+    assert "jwt_token" not in client.session
+
+
+def test_dashboard_revalida_usuario_removido(client):
+    cadastrar(client, nome="Maria Silva")
+    client.post("/acesso", data={"foto": (io.BytesIO(make_image_bytes()), "foto.png")})
+    assert client.get("/dashboard").status_code == 200
+    with models.get_db_connection() as conn:
+        conn.execute(
+            "UPDATE logs_acesso SET usuario_id = NULL, nome_usuario = NULL "
+            "WHERE usuario_id = ?",
+            (client.session["user_id"],),
+        )
+        conn.execute("DELETE FROM usuarios WHERE id = ?", (client.session["user_id"],))
+        conn.commit()
+    resp = client.get("/dashboard")
+    assert resp.status_code == 302
+    assert "user_id" not in client.session

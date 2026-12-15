@@ -22,9 +22,10 @@ python -c "import pyotp; print(pyotp.TOTP('<segredo-base32-gerado>').provisionin
 
 Com o segredo no `.env`, o login passa a ter duas etapas: senha
 correta → tela de código (6 dígitos) → painel. Sem o segredo, o
-login vai direto ao painel e registra um aviso no log
-(`"MFA do admin não configurado"`) — o MFA é opcional por decisão
-pendente do responsável (ver `docs/THREAT-MODEL.md` §4).
+login admin é **recusado** (fail-closed, auditoria quíntupla
+15/12/2026): painel que lista/remove biometria não abre só com senha.
+A única exceção é desenvolvimento explicitamente sinalizado com
+`MODO_DESENVOLVIMENTO_SEM_MFA=true` no ambiente — nunca em produção.
 
 ## 2. Como funciona
 

@@ -69,6 +69,7 @@ def test_acesso_get_renders(client):
 
 
 def test_cadastro_get_renders(client):
+    login_admin(client)
     resp = client.get("/cadastro")
     assert resp.status_code == 200
     assert client.last_template == "cadastro.html"
@@ -105,7 +106,9 @@ def test_init_db_creates_tables_and_index():
             for row in conn.execute("PRAGMA table_info(usuarios)").fetchall()
         ]
     assert idx is not None
-    assert colunas == ["id", "nome", "encoding_rosto", "data_cadastro"]
+    assert colunas == ["id", "nome", "encoding_rosto", "data_cadastro",
+                       "consentimento_base_legal", "consentimento_versao_termo",
+                       "consentimento_em"]
 
 
 # ---------------------------------------------------------------------------
@@ -222,9 +225,11 @@ def test_cadastro_short_name(client):
 
 
 def test_cadastro_invalid_extension(client):
+    login_admin(client)
     resp = client.post(
         "/cadastro",
-        data={"nome": "Maria Silva", "foto": (io.BytesIO(make_image_bytes()), "foto.exe")},
+        data={"nome": "Maria Silva", "foto": (io.BytesIO(make_image_bytes()), "foto.exe"),
+              "consentimento": "aceito"},
     )
     assert any("Formato não permitido" in m for m in client.flashed_messages())
     assert contar_usuarios() == 0
@@ -346,7 +351,8 @@ def test_admin_login_lockout_progressivo(client):
 
 def test_cadastro_nome_muito_longo_rejeitado(client):
     """Camada adicional 2026-12-06: nome acima de 100 caracteres é rejeitado."""
-    resp = client.post("/cadastro", data={"nome": "A" * 101})
+    login_admin(client)
+    resp = client.post("/cadastro", data={"nome": "A" * 101, "consentimento": "aceito"})
     assert resp.status_code == 302
     assert any("Nome inválido" in m for m in client.flashed_messages())
 
