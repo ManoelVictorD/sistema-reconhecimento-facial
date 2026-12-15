@@ -192,13 +192,22 @@ def init_db() -> None:
         # Migração idempotente: bancos antigos ganham as colunas de
         # consentimento (LGPD art. 11) sem perder cadastros.
         colunas = {row[1] for row in cursor.execute("PRAGMA table_info(usuarios)")}
-        for coluna in (
-            "consentimento_base_legal",
-            "consentimento_versao_termo",
-            "consentimento_em",
-        ):
+        # DDL fixo por coluna (allowlist): nenhum identificador é
+        # interpolado no SQL, então não há superfície de injeção.
+        migracoes = {
+            "consentimento_base_legal": (
+                "ALTER TABLE usuarios ADD COLUMN consentimento_base_legal TEXT"
+            ),
+            "consentimento_versao_termo": (
+                "ALTER TABLE usuarios ADD COLUMN consentimento_versao_termo TEXT"
+            ),
+            "consentimento_em": (
+                "ALTER TABLE usuarios ADD COLUMN consentimento_em TEXT"
+            ),
+        }
+        for coluna, ddl in migracoes.items():
             if coluna not in colunas:
-                cursor.execute(f"ALTER TABLE usuarios ADD COLUMN {coluna} TEXT")
+                cursor.execute(ddl)
         conn.commit()
         _migrar_encodings_legados(conn)
 
