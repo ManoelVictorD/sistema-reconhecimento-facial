@@ -84,7 +84,7 @@ def test_f1_acesso_success_deletes_and_authenticates(client):
     cadastrar(client, nome="Maria Silva")
     resp = client.post(
         "/acesso",
-        data={"foto": (io.BytesIO(make_image_bytes()), "foto.png")},
+        data={"foto": (io.BytesIO(make_image_bytes(color="blue")), "foto.png")},
     )
     assert resp.location == "/dashboard"
     assert client.session.get("user_id") == 1
@@ -274,7 +274,7 @@ def test_f7_login_clears_previous_session(client):
     cadastrar(client, nome="Maria Silva")
     client.post(
         "/acesso",
-        data={"foto": (io.BytesIO(make_image_bytes()), "foto.png")},
+        data={"foto": (io.BytesIO(make_image_bytes(color="blue")), "foto.png")},
     )
     assert client.session.get("user_id") == 1
     login_admin(client)
@@ -298,7 +298,7 @@ def test_f7_acesso_success_clears_admin_token(client):
     cadastrar(client, nome="Maria Silva")
     client.post(
         "/acesso",
-        data={"foto": (io.BytesIO(make_image_bytes()), "foto.png")},
+        data={"foto": (io.BytesIO(make_image_bytes(color="blue")), "foto.png")},
     )
     assert client.session.get("user_id") == 1
     assert "jwt_token" not in client.session

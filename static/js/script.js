@@ -33,8 +33,11 @@ document.addEventListener('DOMContentLoaded', function() {
         form.addEventListener('submit', function() {
             const btn = form.querySelector('button[type="submit"].fancy-btn');
             if (btn && form.checkValidity()) {
-                btn.dataset.originalHtml = btn.innerHTML;
-                btn.innerHTML = '<span class="btn-loader"></span> Processando...';
+                // Sem innerHTML (elevacao 16/12): nos DOM via
+                // createElement/textContent, nenhum HTML interpretado.
+                const loader = document.createElement('span');
+                loader.className = 'btn-loader';
+                btn.replaceChildren(loader, document.createTextNode(' Processando...'));
                 btn.disabled = true;
             }
         });

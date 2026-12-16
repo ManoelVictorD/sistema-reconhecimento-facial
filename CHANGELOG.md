@@ -3,6 +3,18 @@
 Formato inspirado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 Versões: P0 = fundação (2026-12-05), P1 = este lançamento (2026-12-06).
 
+## [1.2.0] — 2026-12-16 (elevacao Frente A)
+
+### Adicionado
+- Anti-replay: dHash da foto de cadastro; mesma foto nao autentica.
+- Coverage gate no CI (limiar 90%, stdlib) e camadas da matriz
+  (property/mutacao/performance/carga/a11y estatica/snapshot/
+  migracao/backup-restore) em tests/test_elevacao_2026_12_16.py.
+- Acessibilidade: checkbox de consentimento com id/aria-describedby.
+
+### Removido (higiene comprovada)
+- `innerHTML` do script.js (substituido por createElement/textContent).
+
 ## [1.1.0] — 2026-12-06 (P1)
 
 ### Adicionado

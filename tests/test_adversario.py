@@ -330,7 +330,7 @@ def test_acesso_biometrico_revoga_token_admin(client):
     assert "jwt_token" in client.session
     _cadastrar(client, "Maria Silva")
     resposta = client.post(
-        "/acesso", data={"foto": (io.BytesIO(make_image_bytes()), "foto.png")})
+        "/acesso", data={"foto": (io.BytesIO(make_image_bytes(color="blue")), "foto.png")})
     assert resposta.status_code == 302
     assert resposta.location == "/dashboard"
     assert "jwt_token" not in client.session
@@ -605,7 +605,7 @@ def test_login_admin_sem_mfa_e_sem_dev_sinalizado_e_recusado(client, monkeypatch
 
 def test_dashboard_revalida_usuario_removido(client):
     cadastrar(client, nome="Maria Silva")
-    client.post("/acesso", data={"foto": (io.BytesIO(make_image_bytes()), "foto.png")})
+    client.post("/acesso", data={"foto": (io.BytesIO(make_image_bytes(color="blue")), "foto.png")})
     assert client.get("/dashboard").status_code == 200
     with models.get_db_connection() as conn:
         conn.execute(

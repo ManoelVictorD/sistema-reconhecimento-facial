@@ -70,3 +70,13 @@ superfície inexistente — probabilidade baixa nunca exclui ameaça.
 | 38 | Backup/ransomware/restore | aplicável | controles da baseline + evidência em CI (ver acima) |
 | 39 | Log forjado/ausente | aplicável | controles da baseline + evidência em CI (ver acima) |
 | 40 | Licença/acessibilidade/performance | aplicável | controles da baseline + evidência em CI (ver acima) |
+
+
+## Elevacao 16/12/2026 — anti-replay (mitigacao, nao liveness)
+Cadastro grava dHash perceptual + cor media da foto (`foto_dhash`);
+acesso com a mesma foto (Hamming <= 4 e cor proxima) e recusado —
+foto nova obrigatoria. Nao e prova de vida: outra foto frontal da
+mesma pessoa ainda autentica; o aviso na interface permanece e o
+sistema continua demonstracao controlada, nao fator unico real.
+Consentimento LGPD art. 11 e cifra AES-256-GCM ja estavam em codigo
+(verificado no HEAD remoto 63a649c); innerHTML removido do JS.

@@ -108,7 +108,7 @@ def test_init_db_creates_tables_and_index():
     assert idx is not None
     assert colunas == ["id", "nome", "encoding_rosto", "data_cadastro",
                        "consentimento_base_legal", "consentimento_versao_termo",
-                       "consentimento_em"]
+                       "consentimento_em", "foto_dhash"]
 
 
 # ---------------------------------------------------------------------------
@@ -243,7 +243,7 @@ def test_acesso_recognized(client):
     cadastrar(client, nome="Maria Silva")
     resp = client.post(
         "/acesso",
-        data={"foto": (io.BytesIO(make_image_bytes()), "foto.png")},
+        data={"foto": (io.BytesIO(make_image_bytes(color="blue")), "foto.png")},
     )
     assert resp.status_code == 302
     assert resp.location == "/dashboard"
@@ -443,7 +443,7 @@ def test_dashboard_with_session(client):
     cadastrar(client, nome="Maria Silva")
     client.post(
         "/acesso",
-        data={"foto": (io.BytesIO(make_image_bytes()), "foto.png")},
+        data={"foto": (io.BytesIO(make_image_bytes(color="blue")), "foto.png")},
     )
     resp = client.get("/dashboard")
     assert resp.status_code == 200
@@ -455,7 +455,7 @@ def test_sair_clears_session(client):
     cadastrar(client, nome="Maria Silva")
     client.post(
         "/acesso",
-        data={"foto": (io.BytesIO(make_image_bytes()), "foto.png")},
+        data={"foto": (io.BytesIO(make_image_bytes(color="blue")), "foto.png")},
     )
     assert "user_id" in client.session
     resp = client.get("/sair")

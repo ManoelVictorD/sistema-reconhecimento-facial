@@ -41,6 +41,8 @@ from models import (
 )
 from utils import (
     arquivo_permitido,
+    dhash_imagem,
+    eh_replay,
     nome_arquivo_seguro,
     registrar_log,
     resize_image,
@@ -464,6 +466,7 @@ def register_routes(app):
                     return redirect(url_for("cadastro"))
                 caminho_foto = _salvar_upload_temporario(foto, app.config["UPLOAD_FOLDER"])
                 _preparar_imagem(caminho_foto)
+                foto_dhash = dhash_imagem(caminho_foto)
                 inicio = time.time()
                 encoding_rosto = _extrair_encoding(caminho_foto)
                 tempo = time.time() - inicio
@@ -472,13 +475,14 @@ def register_routes(app):
                     conn.execute(
                         "INSERT INTO usuarios (nome, encoding_rosto, "
                         "consentimento_base_legal, consentimento_versao_termo, "
-                        "consentimento_em) VALUES (?, ?, ?, ?, ?)",
+                        "consentimento_em, foto_dhash) VALUES (?, ?, ?, ?, ?, ?)",
                         (
                             nome,
                             cifrar_encoding(encoding_rosto),  # biometria cifrada em repouso (B4/B7)
                             "consentimento (LGPD art. 11, I)",
                             VERSAO_TERMO_CONSENTIMENTO,
                             datetime.now(timezone.utc).isoformat(),
+                            foto_dhash,
                         ),
                     )
                     conn.commit()
@@ -505,6 +509,7 @@ def register_routes(app):
             try:
                 caminho_foto = _salvar_upload_temporario(foto, app.config["UPLOAD_FOLDER"])
                 _preparar_imagem(caminho_foto)
+                dhash_acesso = dhash_imagem(caminho_foto)
                 imagem = face_recognition.load_image_file(caminho_foto)
                 encodings = face_recognition.face_encodings(imagem)
                 if len(encodings) == 0:
@@ -516,7 +521,7 @@ def register_routes(app):
                 encoding = encodings[0]
                 with get_db_connection() as conn:
                     usuarios = conn.execute(
-                        "SELECT id, nome, encoding_rosto FROM usuarios"
+                        "SELECT id, nome, encoding_rosto, foto_dhash FROM usuarios"
                     ).fetchall()
                 for usuario in usuarios:
                     try:
@@ -532,6 +537,24 @@ def register_routes(app):
                     if face_recognition.compare_faces(
                         [encoding_banco], encoding, tolerance=TOLERANCIA_RECONHECIMENTO
                     )[0]:
+                        # Anti-replay: a MESMA foto do cadastro (ou quase)
+                        # nao autentica — foto nova obrigatoria. Nao e
+                        # prova de vida; ver utils.eh_replay.
+                        try:
+                            dhash_cadastro = usuario["foto_dhash"]
+                        except (IndexError, KeyError):
+                            dhash_cadastro = None
+                        if eh_replay(dhash_acesso, dhash_cadastro):
+                            registrar_log(
+                                "AUTH", "FALHA",
+                                "Replay da foto de cadastro recusado",
+                                usuario_id=usuario["id"],
+                                nome_usuario=usuario["nome"],
+                            )
+                            raise ValueError(
+                                "Esta parece ser a mesma foto do cadastro. "
+                                "Envie uma foto nova, tirada agora."
+                            )
                         # Um token admin pré-existente não sobrevive a um
                         # acesso biométrico de usuário comum (F7).
                         session.pop("jwt_token", None)

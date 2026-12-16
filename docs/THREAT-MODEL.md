@@ -287,3 +287,13 @@ e correções aplicadas:
 
 - **URL:** https://canarytokens.com/stuff/tags/z8b2smtzjfymki57ylun1kseb/submit.aspx (tipo URL, nunca credencial)
 - **Alerta:** victorduarterabelo@gmail.com — se a URL for acessada, um alerta vai para o e-mail de monitoramento.
+
+
+## Elevacao 16/12/2026 — anti-replay (mitigacao, nao liveness)
+Cadastro grava dHash perceptual + cor media da foto (`foto_dhash`);
+acesso com a mesma foto (Hamming <= 4 e cor proxima) e recusado —
+foto nova obrigatoria. Nao e prova de vida: outra foto frontal da
+mesma pessoa ainda autentica; o aviso na interface permanece e o
+sistema continua demonstracao controlada, nao fator unico real.
+Consentimento LGPD art. 11 e cifra AES-256-GCM ja estavam em codigo
+(verificado no HEAD remoto 63a649c); innerHTML removido do JS.

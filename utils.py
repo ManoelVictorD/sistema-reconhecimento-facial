@@ -1,5 +1,6 @@
 """Funções utilitárias: logs, validação e processamento de imagem."""
 
+import hashlib
 import os
 import uuid
 
@@ -103,3 +104,66 @@ def resize_image(caminho: str, tamanho: tuple = (MAX_IMAGE_DIMENSION, MAX_IMAGE_
         img = img.convert("RGB")
         img.thumbnail(tamanho, Image.LANCZOS)
         return img.copy()
+
+
+# ---------------------------------------------------------------------------
+# Anti-replay (mitigacao honesta de liveness, elevacao 16/12/2026)
+# ---------------------------------------------------------------------------
+# Sem prova de vida real (camera/desafio), quem tem a foto do cadastro
+# poderia reenviá-la. O dHash perceptual da foto de cadastro fica no
+# banco (hex, 64 bits — nao e a foto nem o encoding) e o acesso com
+# imagem identica/quase identica (distancia de Hamming <= limiar) e
+# recusado: e preciso uma foto NOVA. Isto NAO e liveness: foto
+# diferente da mesma pessoa (ex.: outra foto frontal) ainda passa —
+# o aviso na interface permanece. Reduz replay do arquivo/foto exata.
+DHASH_LIMIAR_REPLAY = 4
+
+
+def dhash_imagem(caminho: str) -> str:
+    """Fingerprint anti-replay: dHash 64 bits + cor media quantizada.
+
+    Formato ``<dhash16hex>:<rgb12bits>``. A cor media evita colisao de
+    imagens solidas de cores diferentes (dHash identico)."""
+    with Image.open(caminho) as img:
+        rgb = img.convert("RGB").resize((1, 1), Image.LANCZOS).tobytes()
+        cinza = img.convert("L").resize((9, 8), Image.LANCZOS)
+        pixels = cinza.tobytes()  # bytes 0-255, sem deprecacao do getdata
+    bits = 0
+    for linha in range(8):
+        base = linha * 9
+        for coluna in range(8):
+            bits = (bits << 1) | (1 if pixels[base + coluna] > pixels[base + coluna + 1] else 0)
+    return f"{bits:016x}:{(rgb[0]>>4)<<8 | (rgb[1]>>4)<<4 | (rgb[2]>>4):03x}"
+
+
+def distancia_hamming_hex(a: str, b: str) -> int:
+    """Distancia de Hamming entre dois dHash hex; entrada invalida = 64."""
+    try:
+        return bin(int(a, 16) ^ int(b, 16)).count("1")
+    except (TypeError, ValueError):
+        return 64
+
+
+def eh_replay(dhash_acesso: str, dhash_cadastro: str | None) -> bool:
+    """True se a foto de acesso e (quase) a mesma do cadastro."""
+    if not dhash_cadastro:
+        return False
+    a, _, cor_a = dhash_acesso.partition(":")
+    b, _, cor_b = dhash_cadastro.partition(":")
+    if distancia_hamming_hex(a, b) > DHASH_LIMIAR_REPLAY:
+        return False
+    if cor_a and cor_b:
+        try:
+            ca, cb = int(cor_a, 16), int(cor_b, 16)
+        except ValueError:
+            return True
+        canais_a = ((ca >> 8) & 15, (ca >> 4) & 15, ca & 15)
+        canais_b = ((cb >> 8) & 15, (cb >> 4) & 15, cb & 15)
+        if any(abs(x - y) > 1 for x, y in zip(canais_a, canais_b)):
+            return False
+    return True
+
+
+def fingerprint_bytes(dados: bytes) -> str:
+    """SHA-256 hex (uso em testes/snapshot; nao guarda dado biometrico)."""
+    return hashlib.sha256(dados).hexdigest()

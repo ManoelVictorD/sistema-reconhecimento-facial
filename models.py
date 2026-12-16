@@ -158,7 +158,8 @@ def init_db() -> None:
                 data_cadastro TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 consentimento_base_legal TEXT,
                 consentimento_versao_termo TEXT,
-                consentimento_em TEXT
+                consentimento_em TEXT,
+                foto_dhash TEXT
             )
             """
         )
@@ -203,6 +204,10 @@ def init_db() -> None:
             ),
             "consentimento_em": (
                 "ALTER TABLE usuarios ADD COLUMN consentimento_em TEXT"
+            ),
+            # Anti-replay 16/12: dHash da foto de cadastro (hex).
+            "foto_dhash": (
+                "ALTER TABLE usuarios ADD COLUMN foto_dhash TEXT"
             ),
         }
         for coluna, ddl in migracoes.items():
