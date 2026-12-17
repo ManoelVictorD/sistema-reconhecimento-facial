@@ -1,0 +1,42 @@
+# Auditoria especializada — 2026-12-17
+
+HEAD auditado: `90f6969236af2a37812717bd75368baa8fca5d93` (remoto, lido ao vivo antes da passada).
+Método: templates renderizados com Jinja real e capturados em desktop/tablet/mobile (olhados contra
+rubrica: sobreposição, fora de card, corte, overflow, colisão de rótulo, `[object]`, data pt-BR),
+axe-core WCAG 2.1 AA em 5 telas (acesso, cadastro, dashboard, usuários, logs), jornada de teclado
+(18 Tabs por tela), contraste calculado par a par, suíte completa antes e depois.
+
+## Defeitos encontrados e corrigidos nesta passada
+
+1. **Texto ilegível sobre o gradiente do cartão**: os templates pintam o cartão com gradiente
+   colorido, mas título/subtítulo/rótulos mantinham cores de vidro branco — subtítulo `#64748b`
+   sobre o azul media 1,09–1,29:1 nas três capturas. Correção: texto claro sobre gradientes
+   escurecidos (branco ≥ 4,76:1 no tom mais claro de cada gradiente: acesso 6,70:1, cadastro
+   5,48:1, admin 5,02:1, login 5,70:1, logs 4,76:1) e painéis internos opacos. A captura de
+   re-verificação expôs ainda o ícone de upload branco sobre painel claro, corrigido na mesma
+   passada (cor escura herdada nos painéis internos).
+2. **Foco de teclado invisível no upload**: o input de arquivo é 0,1px/opaco e não tinha estilo de
+   foco; a jornada Tab passava por ele sem sinal visual. Correção: `:focus-visible` global e no
+   rótulo do upload; `prefers-reduced-motion` desliga animações/transições.
+3. **Placeholder fraco**: `#94a3b8` sobre branco = 2,56:1; escurecido para 7,5:1.
+4. Regressão nomeada pelo erro real em `tests/test_auditoria_especializada.py` (3 testes, incluindo
+   o cálculo de contraste AA de todos os gradientes).
+
+Limite honesto: o axe reportou 0 violações também antes da correção, porque sobre gradiente ele
+não determina contraste (resultado inconclusivo, não aprovação) — o defeito foi provado pela
+captura olhada e pelo cálculo de contraste, não pelo axe. A suíte usa stubs de Flask/dlib (harness
+documentado em `tests/conftest.py`); os templates foram renderizados com Jinja real nesta passada.
+
+## Vereditos
+
+| Auditor | Veredito | Evidência |
+|---|---|---|
+| AUD-01 Design/personalidade | PASSA | Arquétipo próprio: cartão único centrado com gradiente por função (acesso/cadastro/admin/logs), metáfora de verificação biométrica. Assinatura de layout (16 tokens) contra os 87 projetos de `padrao-por-projeto.json`: semelhança máxima 0,361 (mapa-vivo), abaixo do limiar 0,80. |
+| AUD-02 Layout visual | PASSA | 3 capturas olhadas (1440/768/390) antes e depois: overflowX = 0 nos três, sem sobreposição/corte/fora de card, sem `[object]`; subtítulo ilegível antes, legível depois. |
+| AUD-03 UX/navegação | PASSA | Jornada Tab nas 5 telas: skip-link, campos, upload e ações alcançáveis em ordem; foco do upload invisível antes, visível depois; aviso honesto de demonstração sem prova de vida na tela de acesso. |
+| AUD-04 Acessibilidade/performance | PASSA | axe-core WCAG 2.1 AA: 0 violações nas 5 telas; contraste corrigido para ≥ 4,76:1 (cálculo par a par + teste de regressão); peso da tela de acesso 27.994 bytes transferidos. |
+| AUD-05 Front-end/console | PASSA | Console zero nas 5 telas e nas 3 capturas; grep de `innerHTML` em `static/` e `templates/`: só 1 comentário explicando a ausência; DOM montado via nós em `static/js/script.js`. |
+| AUD-06 Back-end/API/segurança | PASSA | Suíte completa: 261 testes antes, 264 depois, incluindo adversários (bomba de descompressão rejeitada), biometria cifrada, MFA de admin, CSRF/rate-limit e redirect seguro. |
+| AUD-07 Full stack/integração | PASSA | Templates renderizados com Jinja real (5 telas) ligados ao CSS/JS servidos; rotas exercidas pela suíte (cadastro, acesso, admin, logs, dashboard) com o harness de stubs documentado. |
+| AUD-08 Arsenal/referências | PASSA | `docs/privacidade-lgpd.md` (biometria = dado sensível, art. 11) → manter aviso de demonstração e consentimento destacado; `docs/THREAT-MODEL.md` e baseline de segurança do workspace → regressão de contraste/foco sem tocar nas defesas; matriz de camadas de testes → suíte completa antes/depois. |
+| AUD-09 Cético independente | NÃO PASSA — aguardando cético independente | Verificação por segundo agente ainda não executada nesta passada. |

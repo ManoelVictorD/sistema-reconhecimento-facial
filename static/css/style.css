@@ -38,10 +38,10 @@
   
   /* Cores específicas para áreas de interface */
   --login-gradient: linear-gradient(135deg, #7c3aed, #6d28d9);
-  --cadastro-gradient: linear-gradient(135deg, #10b981, #059669);
-  --acesso-gradient: linear-gradient(135deg, #3b82f6, #2563eb);
-  --admin-gradient: linear-gradient(135deg, #f59e0b, #d97706);
-  --log-gradient: linear-gradient(135deg, #64748b, #475569);
+  --cadastro-gradient: linear-gradient(135deg, #047857, #065f46);
+  --acesso-gradient: linear-gradient(135deg, #1d4ed8, #1e40af);
+  --admin-gradient: linear-gradient(135deg, #b45309, #92400e);
+  --log-gradient: linear-gradient(135deg, #475569, #334155);
   
   /* Sombras */
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
@@ -274,7 +274,7 @@ h1::after {
 }
 
 .fancy-input::placeholder {
-  color: var(--gray-400);
+  color: var(--gray-600);
   opacity: 1;
 }
 
@@ -1003,4 +1003,38 @@ tr:hover td {
   background: var(--dark-color);
   color: #fff;
   border-radius: var(--radius-md);
+}
+/* ==========================================================================
+   Auditoria especializada 2026-12-17 — contraste sobre o gradiente
+   Causa raiz: os templates pintam .form-wrapper com gradiente colorido,
+   mas título/subtítulo/rótulos mantinham cores pensadas para vidro branco
+   (subtítulo #64748b sobre o azul = 1,09–1,29:1, ilegível na captura).
+   Correção: texto claro sobre gradientes escurecidos (branco >= 4,76:1
+   no tom mais claro de cada um) e painéis internos opacos.
+   ========================================================================== */
+.form-wrapper { color: #fff; }
+.form-wrapper h1,
+.form-wrapper .subtitle,
+.form-wrapper .fancy-label,
+.form-wrapper .file-hint,
+.form-wrapper .page-info { color: #fff; }
+.form-wrapper .camera-preview,
+.form-wrapper .file-label,
+.form-wrapper .upload-instructions { background-color: rgba(255, 255, 255, 0.94); color: var(--medium-dark); }
+.form-wrapper .table-container { background: rgba(255, 255, 255, 0.96); }
+.form-wrapper .message-container p.success { background-color: #ecfdf5; }
+.form-wrapper .message-container p.error { background-color: #fef2f2; }
+.form-wrapper .message-container p.warning { background-color: #fffbeb; }
+.form-wrapper .status-badge.success { background-color: #ecfdf5; }
+.form-wrapper .status-badge.error { background-color: #fef2f2; }
+.form-wrapper .status-badge.warning { background-color: #fffbeb; }
+
+/* Foco visível: o input de arquivo é 0,1px/opaco — sem isto, quem navega
+   por teclado não vê onde está (jornada Tab de 2026-12-17). */
+:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 5px var(--primary-dark); }
+.inputfile:focus-visible + .file-label { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 5px var(--primary-dark); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .form-wrapper:hover, .file-label:hover, .camera-preview:hover, .fancy-btn:hover { transform: none; }
 }
