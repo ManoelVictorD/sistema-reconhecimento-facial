@@ -3,6 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Favicon inline (SVG data URI, identidade indigo): sem ele o
+         navegador pede /favicon.ico e o 404 quebra o console zero. -->
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%234f46e5'/%3E%3Ccircle cx='16' cy='13' r='5' fill='none' stroke='%23ffffff' stroke-width='2.5'/%3E%3Cpath d='M7 27c2-4 5-6 9-6s7 2 9 6' fill='none' stroke='%23ffffff' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
     <title>Acesso Administrativo</title>
     <!-- Sem fonte externa (auditoria integral 13/12, A7): Google Fonts não aceita SRI e vazava IP/UA do visitante; a pilha do sistema (tokens.css proprio) assume. -->
     <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">

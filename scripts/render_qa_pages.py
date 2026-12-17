@@ -39,7 +39,10 @@ class _Request:
 def render_all(out=OUT):
     from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-    env = Environment(
+    # Uso direto do Jinja2 justificado: script de QA offline, so
+    # templates do proprio repo, autoescape ligado e dados ficticios;
+    # o servidor usa Flask render_template (routes.py).
+    env = Environment(  # nosemgrep: python.flask.security.xss.audit.direct-use-of-jinja2.direct-use-of-jinja2
         loader=FileSystemLoader(os.path.join(ROOT, "templates")),
         autoescape=select_autoescape(["html"]),
     )
