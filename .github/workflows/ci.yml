@@ -72,6 +72,10 @@ jobs:
           python-version: "3.12"
       - name: Instalar dependências leves dos testes
         run: pip install --require-hashes -r requirements-ci.txt
+      - name: Typecheck (mypy, A107)
+        run: |
+          pip install mypy==1.20.2
+          python -m mypy redirect_seguro.py
       - name: Rodar a suíte com coverage (fumaça + re-teste + P1)
         run: coverage run -m pytest tests/ -q
       # Coverage threshold bloqueante (A82, 17/12): coverage.py real,
