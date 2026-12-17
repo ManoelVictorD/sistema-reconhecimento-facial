@@ -72,10 +72,47 @@ jobs:
           python-version: "3.12"
       - name: Instalar dependências leves dos testes
         run: pip install --require-hashes -r requirements-ci.txt
-      - name: Rodar a suíte (fumaça + re-teste + P1)
-        run: python -m pytest tests/ -q
-      - name: Coverage gate (limiar ratchet, elevacao 16/12)
-        run: python scripts/coverage_gate.py --min 90
+      - name: Rodar a suíte com coverage (fumaça + re-teste + P1)
+        run: coverage run -m pytest tests/ -q
+      # Coverage threshold bloqueante (A82, 17/12): coverage.py real,
+      # ratchet medido 93% em 17/12/2026, limiar 90% so sobe.
+      - name: Coverage threshold (fail-under ratchet)
+        run: coverage report --fail-under=90
+      - name: Performance budget medido (A86)
+        run: python scripts/performance_budget.py
+
+  qa-visual:
+    name: QA visual + axe + console zero (3 viewports)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24.24.0
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Instalar dependencias (pip com hashes + npm ci)
+        run: |
+          pip install --require-hashes -r requirements-ci.txt
+          npm ci --no-audit --no-fund
+      # Templates reais renderizados com dados ficticios (LGPD: nenhum
+      # dado pessoal/biometrico real no QA).
+      - name: Renderizar paginas de QA dos templates
+        run: python scripts/render_qa_pages.py
+      # axe-core WCAG 2.1 AA + console/pageerror zero + screenshot
+      # desktop/tablet/mobile + estados carregando/vazio/erro.
+      - name: QA visual, axe e console zero
+        run: node scripts/visual-qa-check.mjs --out /tmp/srf-visual-qa
+      - name: Regressao visual contra baseline versionada
+        run: python scripts/visual_diff.py --captured /tmp/srf-visual-qa
 
   bandit:
     name: Bandit (análise estática de segurança)

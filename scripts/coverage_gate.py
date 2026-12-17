@@ -6,6 +6,11 @@ vs executadas nos modulos de producao e falha abaixo do limiar
 (ratchet: o limiar so sobe). Elevacao 16/12/2026 — coverage sem
 threshold era lacuna provada; nenhuma dependencia nova entra no lock.
 Uso: python scripts/coverage_gate.py --min 70
+
+Nota 17/12/2026: o gate vigente do CI e o coverage.py
+(`coverage run` + `coverage report --fail-under=90`, .coveragerc).
+Este gate stdlib permanece como ferramenta alternativa sem
+dependencia, nao removido.
 """
 import argparse
 import os

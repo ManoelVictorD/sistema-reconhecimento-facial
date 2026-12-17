@@ -33,12 +33,21 @@ document.addEventListener('DOMContentLoaded', function() {
         form.addEventListener('submit', function() {
             const btn = form.querySelector('button[type="submit"].fancy-btn');
             if (btn && form.checkValidity()) {
-                // Sem innerHTML (elevacao 16/12): nos DOM via
-                // createElement/textContent, nenhum HTML interpretado.
+                // Estado carregando (A95): aria-busy no form, status
+                // anunciado para leitor de tela e botao travado contra
+                // envio duplo. Sem innerHTML (elevacao 16/12): nos DOM
+                // via createElement/textContent, nenhum HTML interpretado.
+                form.setAttribute('aria-busy', 'true');
                 const loader = document.createElement('span');
                 loader.className = 'btn-loader';
-                btn.replaceChildren(loader, document.createTextNode(' Processando...'));
+                loader.setAttribute('aria-hidden', 'true');
+                btn.replaceChildren(loader, document.createTextNode(' Carregando...'));
                 btn.disabled = true;
+                const status = document.createElement('span');
+                status.className = 'loading-status';
+                status.setAttribute('role', 'status');
+                status.textContent = 'Carregando, aguarde...';
+                form.appendChild(status);
             }
         });
     });

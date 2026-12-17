@@ -260,18 +260,19 @@ def _ler_static(caminho):
         return fh.read()
 
 
-def test_tokens_css_byte_identico_ao_portfolio():
-    import hashlib
-
-    conteudo = _ler_static("css/tokens.css")
-    assert len(conteudo) == 3487
-    # SHA-256 do conteúdo do tokens.css do meu-portfolio (blob git
-    # caf19e399947e0b35f8dca8b3cf8d0c0d4ea24e4, 3.487 bytes — ver
-    # auditoria §1). SHA-256 do conteúdo basta para provar byte-identidade.
-    assert (
-        hashlib.sha256(conteudo).hexdigest()
-        == "fb45630621edf359d8734b1d3ef21091a219a827885250933ecf7cb0a1ccbe97"
-    )
+def test_tokens_css_identidade_propria_sem_paleta_armadaine():
+    # A92 (auditoria quintupla 17/12/2026): tokens proprios deste
+    # sistema, consumidos pelo style.css, sem a paleta da Armadaine
+    # (antes o arquivo era byte-identico ao do meu-portfolio e
+    # carregava navy/teal/ambar de outro projeto).
+    tokens = _ler_static("css/tokens.css").decode("utf-8").lower()
+    for proibida in ("#0a1628", "#00d4b8", "#ffb020"):
+        assert proibida not in tokens
+    assert tokens.count("--srf-") >= 20
+    assert "--srf-font-body" in tokens
+    style = _ler_static("css/style.css").decode("utf-8")
+    assert "var(--srf-primary)" in style
+    assert "var(--srf-acesso-gradient)" in style
 
 
 def test_pico_css_vendido_localmente():

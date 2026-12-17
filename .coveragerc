@@ -1,0 +1,10 @@
+# Coverage (A82, auditoria quintupla 17/12/2026): coverage.py real
+# sobre os modulos de producao; threshold bloqueante no CI via
+# `coverage report --fail-under=90` (ratchet medido, so sobe).
+[run]
+source = app,routes,models,utils,limiter_storage
+branch = False
+
+[report]
+show_missing = True
+skip_covered = False

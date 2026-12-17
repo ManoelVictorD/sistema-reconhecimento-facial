@@ -247,3 +247,8 @@ fotos/
 
 # Metadados do macOS
 .DS_Store
+
+# QA visual / Node (auditoria quintupla 17/12)
+node_modules/
+qa-dist/
+visual-qa-artifacts/

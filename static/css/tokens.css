@@ -1,83 +1,70 @@
 /* ==========================================================================
-   Design tokens COMPARTILHADOS — ecossistema Manoel Victor Duarte
-   ARQUIVO COMPARTILHADO — o conteúdo deve ser IDÊNTICO em:
-     - site-lafaiat ................. assets/css/tokens.css
-     - meu-portfolio ................ css/tokens.css
-     - sistema-reconhecimento-facial  templates (PENDENTE — o P1 do facial
-       está bloqueado aguardando autorização expressa; aplicar lá quando
-       desbloquear, sem mudar nenhum valor)
-   Editar em todos os lugares ou em nenhum; nunca só num deles.
-   P2 (2026-12-05, arsenal): unificação dos dois tokens.css criados no P1
-   (lafaiat e portfólio tinham arquivos diferentes). Nenhum valor visual
-   mudou — só o lugar onde vive e o nome de uma variável (ver "Raio").
-   Identidade travada (não mudar sem decisão do Manoel):
-   navy #0A1628 · teal #00D4B8 · amber #FFB020 · Montserrat/Inter.
+   Design tokens PROPRIOS do sistema-reconhecimento-facial (A92,
+   auditoria quintupla 17/12/2026). Identidade: indigo/violeta de
+   verificacao biometrica + azul de acesso, sobre superficies claras
+   com cards em gradiente por fluxo (login/cadastro/acesso/admin).
+   Nao usa a paleta da Armadaine nem tokens compartilhados de outro
+   projeto: este arquivo e a fonte unica dos valores abaixo e o
+   style.css consome estas variaveis. Sem fonte externa (A7): pilha
+   do sistema, nenhum vazamento de IP/UA para CDN de fonte.
    ========================================================================== */
 
 :root {
-  /* --- §1. Identidade do ecossistema (Manoel) — valores travados --- */
-  --navy: #0A1628;
-  --navy-2: #0E1E33;
-  --navy-3: #132A45;
-  --teal: #00D4B8;
-  --teal-dark: #00A896;
-  --amber: #FFB020;
-  --text: #E8EEF5;            /* texto sobre fundo escuro */
-  --text-muted: #A9B8C9;      /* texto secundário sobre fundo escuro */
-  --border: rgba(0, 212, 184, 0.25);
+  /* Cor primaria e acentos por fluxo */
+  --srf-primary: #4f46e5;
+  --srf-primary-light: #818cf8;
+  --srf-primary-dark: #3730a3;
+  --srf-secondary: #0ea5e9;
+  --srf-secondary-light: #38bdf8;
+  --srf-secondary-dark: #0369a1;
 
-  /* --- Tipografia do ecossistema --- */
-  --font-head: "Montserrat", "Inter", system-ui, sans-serif;
-  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  /* Estados */
+  --srf-success: #059669;
+  --srf-success-light: #10b981;
+  --srf-success-dark: #047857;
+  --srf-error: #dc2626;
+  --srf-error-light: #ef4444;
+  --srf-error-dark: #b91c1c;
+  --srf-warning: #d97706;
+  --srf-warning-light: #f59e0b;
 
-  /* --- Movimento / medidas do ecossistema --- */
-  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --header-height: 72px;
+  /* Neutros */
+  --srf-ink: #1e293b;
+  --srf-ink-soft: #334155;
+  --srf-surface: #f8fafc;
+  --srf-gray-100: #f1f5f9;
+  --srf-gray-200: #e2e8f0;
+  --srf-gray-300: #cbd5e1;
+  --srf-gray-400: #94a3b8;
+  --srf-gray-500: #64748b;
+  --srf-gray-600: #475569;
 
-  /* --- §2. Escalas compartilhadas --- */
-  /* Espaçamento (base 4px). Definido no P2 para adoção gradual — nenhum
-     componente o usa ainda; adotar antes de inventar um valor avulso. */
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 24px;
-  --space-6: 32px;
-  --space-7: 48px;
-  --space-8: 64px;
+  /* Gradientes por fluxo (identidade de cada tela) */
+  --srf-login-gradient: linear-gradient(135deg, #7c3aed, #6d28d9);
+  --srf-cadastro-gradient: linear-gradient(135deg, #047857, #065f46);
+  --srf-acesso-gradient: linear-gradient(135deg, #1d4ed8, #1e40af);
+  --srf-admin-gradient: linear-gradient(135deg, #b45309, #92400e);
+  --srf-log-gradient: linear-gradient(135deg, #475569, #334155);
 
-  /* Raio — P2: o antigo --radius único colidia (lafaiat 10px × portfólio
-     14px). Virou escala; os valores NÃO mudaram: lafaiat usa --radius-md,
-     portfólio usa --radius-lg. */
-  --radius-sm: 8px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-full: 999px;
+  /* Tipografia (pilha do sistema, sem fonte externa) */
+  --srf-font-head: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --srf-font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --srf-font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
 
-  /* --- §3. Tokens por superfície — L'Afaiat (site do cliente) --- */
-  /* Tema claro + Poppins: identidade própria do site do cliente, NÃO é a
-     identidade navy/teal do ecossistema. Usados só por site-lafaiat; ficam
-     aqui para o arquivo continuar idêntico nos dois repositórios. */
-  --font-sans: "Poppins", system-ui, -apple-system, "Segoe UI", sans-serif;
-
-  /* Cores: texto e superfícies claras */
-  --ink: #1a1a1a;             /* texto sobre fundo claro */
-  --body-text: #333333;       /* texto corrido sobre fundo claro */
-  --muted: #4d4d4d;           /* texto secundário sobre fundo claro (contraste ~7:1, AAA) */
-  --muted-light: #d8d8d8;     /* texto secundário sobre fundo escuro (contraste ~7:1, AAA) */
-  --line: #e0e0e0;            /* bordas sobre fundo claro */
-  --surface: #ffffff;
-  --surface-soft: #f5f5f5;
-
-  /* Cores: fundos escuros */
-  --dark: #141414;            /* rodapé / fundos escuros */
-  --dark-soft: #222222;
-
-  /* Cores: estados */
-  --error: #b00020;
-  --focus: #1a73e8;
-
-  /* Medidas */
-  --max-width: 1080px;
+  /* Espacamento (base 4px), raio e movimento */
+  --srf-space-1: 4px;
+  --srf-space-2: 8px;
+  --srf-space-3: 12px;
+  --srf-space-4: 16px;
+  --srf-space-5: 24px;
+  --srf-space-6: 32px;
+  --srf-radius-sm: 0.25rem;
+  --srf-radius-md: 0.5rem;
+  --srf-radius-lg: 1rem;
+  --srf-radius-xl: 1.5rem;
+  --srf-radius-full: 9999px;
+  --srf-transition-fast: 150ms ease;
+  --srf-transition-normal: 250ms ease;
+  --srf-transition-slow: 400ms ease;
+  --srf-focus-ring: 0 0 0 3px rgba(79, 70, 229, 0.45);
 }

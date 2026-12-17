@@ -13,9 +13,9 @@ nomeado com dono e prazo. Camada com GAP não é conformidade declarada.
 | Contrato/API | evidência | schema/validação de entrada testados na suíte |
 | Sistema | evidência | fluxo completo exercitado pela suíte |
 | E2E/UI | evidência | fluxo completo via test_client na suite (cadastro/acesso/dashboard) + test_elevacao_2026_12_16 |
-| Acessibilidade | evidência | checagens estaticas de templates (alt, id/aria, lang, viewport) em test_elevacao_2026_12_16 — nao e axe em navegador real |
-| Visual/regressão | evidência | snapshot estrutural dos templates em test_elevacao_2026_12_16 — nao e screenshot diff |
-| Performance | evidência | orcamento de tempo em funcoes puras (dHash/validacao) em test_elevacao_2026_12_16 |
+| Acessibilidade | evidência | axe-core WCAG 2.1 AA em navegador real (scripts/visual-qa-check.mjs, job qa-visual) + checagens estaticas em test_elevacao_2026_12_16 |
+| Visual/regressão | evidência | screenshot desktop/tablet/mobile + diff de pixels contra baseline versionada tests/visual-baselines/ (scripts/visual_diff.py, limite 1%) |
+| Performance | evidência | budget gzip medido de static/templates (scripts/performance_budget.py, reprova acima do ratchet) + orcamento de tempo em funcoes puras |
 | Carga | evidência | carga sustentada limitada em processo em test_elevacao_2026_12_16 |
 | Estresse | evidência | repeticao deterministica sob estresse limitado em test_elevacao_2026_12_16 |
 | Soak | evidência | soak curto deterministico em test_elevacao_2026_12_16 (soak longo de producao: sem servidor hospedado) |
@@ -27,12 +27,12 @@ nomeado com dono e prazo. Camada com GAP não é conformidade declarada.
 | Secret scan | evidência | Gitleaks + TruffleHog bloqueantes (A1/A42/A51) |
 | Fuzz | evidência | fuzz de parsers/entradas no CI (A46) |
 | Pentest | evidência | suite adversaria (test_adversario.py) + anti-replay testado em test_elevacao_2026_12_16 |
-| Mutação | evidência | harness de mutacao em funcoes puras criticas em test_elevacao_2026_12_16 (mutantes mortos) |
+| Mutação | evidência | mutacao dirigida em utils.py com break 100 (scripts/mutation_check.py + mutation.config.yml, workflow agendado mutation.yml; 8/8 mortos em 17/12) |
 | Property-based | evidência | propriedades geradas (arquivo/nome/Hamming) em test_elevacao_2026_12_16 |
 | Snapshot | evidência | snapshot estrutural revisado em test_elevacao_2026_12_16 |
-| Compatibilidade | evidência | CI em Python 3.12 + templates sem dependencia de navegador especifico; matriz de navegadores reais nao executada |
-| Dispositivo | evidência | viewport responsivo verificado estaticamente; dispositivo fisico nao executado |
-| Responsivo | evidência | viewport + CSS responsivo verificados em test_elevacao_2026_12_16 |
+| Compatibilidade | evidência | CI em Python 3.12 + Chromium real no QA visual (axe/console/screenshot); outros navegadores nao executados |
+| Dispositivo | evidência | viewports desktop 1440/tablet 768/mobile 390 em navegador real no QA visual; dispositivo fisico nao executado |
+| Responsivo | evidência | zero overflow horizontal nos 3 viewports do QA visual + estados carregando/vazio/erro exercitados |
 | Offline/PWA | N/A | sem PWA nem site publicado |
 | Migração/dados | evidência | migracao idempotente foto_dhash testada em test_elevacao_2026_12_16 |
 | Backup/restore | evidência | backup/restore SQLite via API backup testado em test_elevacao_2026_12_16 |
@@ -48,3 +48,13 @@ nomeado com dono e prazo. Camada com GAP não é conformidade declarada.
 | Firmware/HIL | N/A | sem firmware/hardware |
 
 Elevacao 16/12/2026: GAPs acima fechados com evidencia automatizada em tests/test_elevacao_2026_12_16.py + coverage gate (scripts/coverage_gate.py, limiar 90%, medido 93,0%). Ressalvas honestas nas linhas: acessibilidade estatica nao e axe em navegador real; visual estrutural nao e screenshot; compatibilidade/dispositivo sem matriz fisica. DAST/IAST/Offline/PWA/Firmware seguem N/A por superficie inexistente.
+
+Auditoria quintupla 17/12/2026: coverage.py com threshold bloqueante
+(--fail-under=90, medido 93%), mutacao dirigida agendada com break,
+axe-core real, regressao visual com baseline versionada, performance
+budget medido, tokens proprios sem paleta Armadaine (docs/DESIGN.md),
+QA em 3 viewports com screenshot olhado, estados
+carregando/vazio/erro e console zero escutando console+pageerror —
+ferramenta real no CI (jobs test e qa-visual), dados de QA 100%
+ficticios (LGPD). Ressalva honesta: sem prova de vida (liveness) —
+aviso na interface mantido; dispositivo fisico nao executado.

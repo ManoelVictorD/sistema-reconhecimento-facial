@@ -5,43 +5,43 @@
 
 :root {
   /* Paleta de cores principal - tons mais sutis e modernos */
-  --primary-color: #4f46e5;
-  --primary-light: #818cf8;
-  --primary-dark: #3730a3;
-  --secondary-color: #0ea5e9;
-  --secondary-light: #38bdf8;
-  --secondary-dark: #0369a1;
+  --primary-color: var(--srf-primary);
+  --primary-light: var(--srf-primary-light);
+  --primary-dark: var(--srf-primary-dark);
+  --secondary-color: var(--srf-secondary);
+  --secondary-light: var(--srf-secondary-light);
+  --secondary-dark: var(--srf-secondary-dark);
   
   /* Cores de status e feedback */
-  --success-color: #059669;
-  --success-light: #10b981;
-  --success-dark: #047857;
-  --error-color: #dc2626;
-  --error-light: #ef4444;
-  --error-dark: #b91c1c;
-  --warning-color: #d97706;
-  --warning-light: #f59e0b;
+  --success-color: var(--srf-success);
+  --success-light: var(--srf-success-light);
+  --success-dark: var(--srf-success-dark);
+  --error-color: var(--srf-error);
+  --error-light: var(--srf-error-light);
+  --error-dark: var(--srf-error-dark);
+  --warning-color: var(--srf-warning);
+  --warning-light: var(--srf-warning-light);
 
   /* Cor primária em RGB (para uso com rgba()) */
   --primary-color-rgb: 79, 70, 229;
   
   /* Neutros e tons de cinza */
-  --dark-color: #1e293b;
-  --medium-dark: #334155;
-  --light-color: #f8fafc;
-  --gray-100: #f1f5f9;
-  --gray-200: #e2e8f0;
-  --gray-300: #cbd5e1;
-  --gray-400: #94a3b8;
-  --gray-500: #64748b;
-  --gray-600: #475569;
+  --dark-color: var(--srf-ink);
+  --medium-dark: var(--srf-ink-soft);
+  --light-color: var(--srf-surface);
+  --gray-100: var(--srf-gray-100);
+  --gray-200: var(--srf-gray-200);
+  --gray-300: var(--srf-gray-300);
+  --gray-400: var(--srf-gray-400);
+  --gray-500: var(--srf-gray-500);
+  --gray-600: var(--srf-gray-600);
   
   /* Cores específicas para áreas de interface */
-  --login-gradient: linear-gradient(135deg, #7c3aed, #6d28d9);
-  --cadastro-gradient: linear-gradient(135deg, #047857, #065f46);
-  --acesso-gradient: linear-gradient(135deg, #1d4ed8, #1e40af);
-  --admin-gradient: linear-gradient(135deg, #b45309, #92400e);
-  --log-gradient: linear-gradient(135deg, #475569, #334155);
+  --login-gradient: var(--srf-login-gradient);
+  --cadastro-gradient: var(--srf-cadastro-gradient);
+  --acesso-gradient: var(--srf-acesso-gradient);
+  --admin-gradient: var(--srf-admin-gradient);
+  --log-gradient: var(--srf-log-gradient);
   
   /* Sombras */
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
@@ -55,16 +55,16 @@
   --glass-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.15);
   
   /* Raios de borda */
-  --radius-sm: 0.25rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 1rem;
-  --radius-xl: 1.5rem;
-  --radius-full: 9999px;
+  --radius-sm: var(--srf-radius-sm);
+  --radius-md: var(--srf-radius-md);
+  --radius-lg: var(--srf-radius-lg);
+  --radius-xl: var(--srf-radius-xl);
+  --radius-full: var(--srf-radius-full);
   
   /* Transições */
-  --transition-fast: 150ms ease;
-  --transition-normal: 250ms ease;
-  --transition-slow: 400ms ease;
+  --transition-fast: var(--srf-transition-fast);
+  --transition-normal: var(--srf-transition-normal);
+  --transition-slow: var(--srf-transition-slow);
 }
 
 /* Resets e estilos base */
@@ -1037,4 +1037,20 @@ tr:hover td {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .form-wrapper:hover, .file-label:hover, .camera-preview:hover, .fancy-btn:hover { transform: none; }
+}
+
+/* Foco visivel (A93/A95) e estado carregando anunciado (17/12) */
+:focus-visible {
+  outline: 3px solid var(--srf-primary-light);
+  outline-offset: 2px;
+  box-shadow: var(--srf-focus-ring);
+}
+.loading-status {
+  display: block;
+  margin-top: var(--srf-space-3);
+  font-family: var(--srf-font-body);
+  font-weight: 600;
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn-loader { animation: none; }
 }

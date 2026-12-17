@@ -12,6 +12,10 @@ CSS = open(
     os.path.join(os.path.dirname(__file__), "..", "static", "css", "style.css"),
     encoding="utf-8",
 ).read()
+TOKENS = open(
+    os.path.join(os.path.dirname(__file__), "..", "static", "css", "tokens.css"),
+    encoding="utf-8",
+).read()
 
 
 def _luminancia(hexcor):
@@ -27,7 +31,7 @@ def _contraste(a, b):
 
 def test_gradientes_do_cartao_passam_aa_com_texto_branco():
     for nome in ("login", "cadastro", "acesso", "admin", "log"):
-        m = re.search(rf"--{nome}-gradient: linear-gradient\(135deg, #([0-9a-f]{{6}}), #([0-9a-f]{{6}})\)", CSS)
+        m = re.search(rf"--srf-{nome}-gradient: linear-gradient\(135deg, #([0-9a-f]{{6}}), #([0-9a-f]{{6}})\)", TOKENS)
         assert m, nome
         for tom in m.groups():
             assert _contraste("ffffff", tom) >= 4.5, (nome, tom)

@@ -4,10 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Sistema de Reconhecimento Facial{% endblock %}</title>
-    <!-- Sem fonte externa (auditoria integral 13/12, A7): Google Fonts não aceita SRI e vazava IP/UA do visitante; a pilha do sistema (tokens.css) assume. -->
-    <!-- Design tokens compartilhados do ecossistema (byte-idênticos aos de
-         meu-portfolio e site-lafaiat; carregar antes de style.css, que
-         mantém precedência sobre os tokens). -->
+    <!-- Sem fonte externa (auditoria integral 13/12, A7): Google Fonts não aceita SRI e vazava IP/UA do visitante; a pilha do sistema (tokens.css proprio) assume. -->
+    <!-- Design tokens proprios deste sistema (static/css/tokens.css,
+         identidade indigo/violeta por fluxo); carregar antes de
+         style.css, que consome os tokens. -->
     <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">
     {% block extra_css %}{% endblock %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">

@@ -1,0 +1,6 @@
+# Mutacao dirigida (A83): score minimo que reprova o workflow
+# agendado. Medido em 17/12/2026 com os 8 mutantes de
+# scripts/mutation_check.py; ratchet: so sobe.
+break: 100
+mutantes: scripts/mutation_check.py
+workflow: .github/workflows/mutation.yml
