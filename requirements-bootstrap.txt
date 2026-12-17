@@ -7,7 +7,7 @@
 # (mesmo formato do requirements.lock, gerado por pip-compile) e o Dockerfile
 # instala com `--require-hashes` — o que o Scorecard aceita como pin.
 #
-# - pip==26.3: versão vigente em 2026-12-09 (hashes conferidos no PyPI).
+# - pip==26.3.1: versão vigente em 2026-12-09 (hashes conferidos no PyPI).
 # - setuptools==81.0.0: pin OBRIGATÓRIO (exceção E1, docs/THREAT-MODEL.md §5) —
 #   o face-recognition-models 0.3.0 importa pkg_resources, removido no
 #   setuptools 82; 81.0.0 é a ÚLTIMA versão com pkg_resources.
@@ -15,7 +15,7 @@
 # Regenerar os hashes no PyPI (https://pypi.org/pypi/<pacote>/<versão>/json)
 # sempre que uma versão mudar; o Dependabot (pip, diretório "/") propõe a
 # atualização deste arquivo como dos demais requirements.
-pip==26.3 \
+pip==26.3.1 \
     --hash=sha256:f3b60b20ffaadd4415ed7957212a38ac63fa4c5fa375bd0f4a797777940fad13 \
     --hash=sha256:6c36ae7da8695be67e3cd9f7d87919667ced53f57ce2ede75d89b5912ed2bc4c
 setuptools==81.0.0 \
