@@ -43,4 +43,4 @@ pyotp==2.12.4
 gunicorn==27.0.1
 # Cifra em repouso do encoding facial (AES-256-GCM, B4/B7 — LGPD art. 11):
 # biometria nunca em texto puro no SQLite (auditoria 14/12/2026).
-cryptography==50.0.2
+cryptography==51.0.1
