@@ -45,3 +45,14 @@ Identidade visual própria: templates administrativos, baselines acesso/cadastro
 | A108 matriz de cobertura + cadeia referência→decisão→evidência | inserido agora (este arquivo) |
 | A109 testes antecipatórios (golden/combinatorial/metamórfico) | inserido agora |
 | A110 especialistas ESP-01–21 | inserido agora (este arquivo) |
+
+## Arsenal 17/12 — aplicação por tipo (29 referências, matriz A108)
+
+| Referência pertinente | Decisão neste repo | Evidência |
+|---|---|---|
+| authelia/authelia | SSO MFA auto-hospedado como referência; MFA próprio já existe, não trocar sem medição | admin_mfa + testes |
+| pyeventsourcing/eventsourcing | estado como evento auditável: logs de acesso já registrados | visualizar_logs + testes |
+| anchore/grype | vuln do container (Dockerfile presente): candidato ao CI | trivy já no CI |
+| workersio/breakscale | arquitetura por falha observável | INCIDENT-RESPONSE + health |
+
+N/A por superfície inexistente nomeada: shader/3D pesado, Kubernetes (kyverno), RAG/memória de agente, mapa geoespacial, tela embarcada, SSO multi-serviço e canvas editável onde o repo não tem essa superfície (ver linha do tipo na matriz 17/12). Watchlist sem licença (edge-ai-for-beginners, Qwen-SVG) não é referência aprovada e não foi usada.
