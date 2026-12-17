@@ -113,6 +113,17 @@ jobs:
         run: node scripts/visual-qa-check.mjs --out /tmp/srf-visual-qa
       - name: Regressao visual contra baseline versionada
         run: python scripts/visual_diff.py --captured /tmp/srf-visual-qa
+      # Screenshots sempre disponiveis: a baseline e renderizada NESTE
+      # ambiente (ubuntu + Chrome do runner; fonte local difere e
+      # desloca layout). Atualizar baseline = baixar este artefato,
+      # olhar cada imagem e commitar sobre tests/visual-baselines/.
+      - name: Publicar screenshots do QA visual
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: srf-visual-qa
+          path: /tmp/srf-visual-qa
+          retention-days: 7
 
   bandit:
     name: Bandit (análise estática de segurança)

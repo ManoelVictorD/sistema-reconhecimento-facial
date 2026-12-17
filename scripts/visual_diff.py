@@ -6,8 +6,11 @@ tests/visual-baselines/ (baseline versionada no repo), pixel a
 pixel com Pillow: reprova se a fracao de pixels divergentes (diff
 por canal acima da tolerancia de antialiasing) passar do limite, ou
 se dimensao/baseline faltar. Atualizar baseline so com revisao
-visual dos screenshots novos (copiar --captured sobre a baseline
-depois de olhar cada imagem).
+visual dos screenshots novos. A baseline e renderizada no ambiente
+do CI (ubuntu + Chrome do runner): fonte de outra maquina desloca
+o layout e reprova sem defeito real (provado 17/12: diff local x CI
+de 1,8% a 30,9%). Atualizar = baixar o artefato srf-visual-qa do
+job qa-visual, olhar cada imagem e commitar sobre a baseline.
 
 Uso: python scripts/visual_diff.py --captured DIR [--update]
 """
