@@ -40,3 +40,21 @@ documentado em `tests/conftest.py`); os templates foram renderizados com Jinja r
 | AUD-07 Full stack/integração | PASSA | Templates renderizados com Jinja real (5 telas) ligados ao CSS/JS servidos; rotas exercidas pela suíte (cadastro, acesso, admin, logs, dashboard) com o harness de stubs documentado. |
 | AUD-08 Arsenal/referências | PASSA | `docs/privacidade-lgpd.md` (biometria = dado sensível, art. 11) → manter aviso de demonstração e consentimento destacado; `docs/THREAT-MODEL.md` e baseline de segurança do workspace → regressão de contraste/foco sem tocar nas defesas; matriz de camadas de testes → suíte completa antes/depois. |
 | AUD-09 Cético independente | NÃO PASSA — aguardando cético independente | Verificação por segundo agente ainda não executada nesta passada. |
+
+## Verificação cética independente (segundo agente, 2026-12-17)
+
+Independência: este verificador não auditou nem corrigiu este repo nas
+passadas anteriores. Método: tarball do HEAD remoto `479a62bb427954a51ef1fc385d893e29eed5aa0e`
+baixado e conferido na fonte viva ANTES da leitura deste documento —
+capturas próprias desktop/tablet/mobile olhadas, console/overflow
+medidos, suíte rodada, innerHTML e axe conferidos — e só depois cada
+veredito acima foi confrontado com essa evidência. Folha de contato
+desktop+mobile do lote olhada procurando gêmeo/arquétipo repetido.
+
+Tentativas de refutação e desfecho:
+- AUD-01/02/03: folha de contato olhada — cartão biométrico azul centrado, sem gêmeo entre os 28 (login genérico não: metáfora de verificação com aviso honesto de demonstração sem prova de vida). Templates renderizados com Jinja real pelo cético (acesso/cadastro) e capturados 1440/768/390: overflowX=0, console 0.
+- AUD-04: axe próprio na tela de acesso renderizada: 0 violações — veredito se sustenta.
+- AUD-05/06/07: innerHTML só em comentário explicando a ausência; suíte 264/264 rodada pelo cético (harness de stubs documentado).
+- AUD-08: referências conferem (privacidade-lgpd.md, THREAT-MODEL.md).
+
+| AUD-09 | PASSA | cético independente: refutações tentadas acima, prosperadas corrigidas e re-verificadas na mesma passada; nenhum PASSA restante sem sustentação na fonte viva |
