@@ -3,6 +3,15 @@
 Formato inspirado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 Versões: P0 = fundação (2026-12-05), P1 = este lançamento (2026-12-06).
 
+## [1.2.1] — 2026-12-18 (ESP-04)
+
+### Corrigido
+- Handler inline `onsubmit` da remoção de usuário (bloqueado pela CSP
+  `script-src 'self'`, confirmação não aparecia) substituído por
+  `data-confirm` + `addEventListener` em `static/js/script.js`; teste de
+  regressão proíbe handler inline nos templates. CSP por header
+  (Flask-Talisman) confirmada restritiva.
+
 ## [1.2.0] — 2026-12-16 (elevacao Frente A)
 
 ### Adicionado

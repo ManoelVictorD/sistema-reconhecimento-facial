@@ -46,6 +46,24 @@ def test_talisman_config_csp(client):
     assert client.app.talisman_config["force_https"] is False  # dev local
 
 
+def test_sem_handler_inline_nos_templates():
+    # ESP-04 18/12: handler inline (onsubmit etc.) é bloqueado pela CSP
+    # script-src 'self' — a confirmação de remoção usa data-confirm +
+    # addEventListener em static/js/script.js.
+    import re
+    from pathlib import Path
+
+    raiz = Path(__file__).resolve().parent.parent
+    padrao = re.compile(r"\son(click|submit|change|input|load|error)\s*=")
+    for template in sorted((raiz / "templates").glob("*.html")):
+        assert not padrao.search(template.read_text(encoding="utf-8")), template.name
+    admin = (raiz / "templates" / "admin_usuarios.html").read_text(encoding="utf-8")
+    assert 'data-confirm="Tem certeza?"' in admin
+    script = (raiz / "static" / "js" / "script.js").read_text(encoding="utf-8")
+    assert "form[data-confirm]" in script
+    assert "stopImmediatePropagation" in script
+
+
 def test_after_request_hook_registrado(client):
     assert len(client.app.after_request_funcs) == 1
     assert client.get("/health").status_code == 200

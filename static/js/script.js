@@ -26,9 +26,20 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
+    // Confirmação de ações críticas (form[data-confirm]): handler inline
+    // é bloqueado pela CSP script-src 'self' — ligação via addEventListener
+    // (ESP-04 18/12). Registrado ANTES do loading: cancelar impede o envio
+    // e a animação (stopImmediatePropagation).
+    document.querySelectorAll('form[data-confirm]').forEach(form => {
+        form.addEventListener('submit', function(event) {
+            if (!window.confirm(form.dataset.confirm)) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+            }
+        });
+    });
+
     // Animação de loading nos botões de submit — só quando o form é válido.
-    // (A confirmação de ações críticas fica no atributo onsubmit do form,
-    //  para não exibir dois diálogos de confirmação.)
     document.querySelectorAll('form').forEach(form => {
         form.addEventListener('submit', function() {
             const btn = form.querySelector('button[type="submit"].fancy-btn');

@@ -36,7 +36,7 @@
                         <td>{{ usuario['nome'] }}</td>
                         <td>{{ usuario['data_cadastro'] }}</td>
                         <td>
-                            <form method="POST" action="{{ url_for('remover_usuario', usuario_id=usuario['id']) }}" onsubmit="return confirm('Tem certeza?')">
+                            <form method="POST" action="{{ url_for('remover_usuario', usuario_id=usuario['id']) }}" data-confirm="Tem certeza?">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <button type="submit" class="delete-btn" aria-label="Remover usuário {{ usuario['nome'] }}" title="Remover usuário {{ usuario['nome'] }}">
                                     <!-- Lucide: trash (ISC) — SVG inline -->
