@@ -11,7 +11,7 @@
   --secondary-color: var(--srf-secondary);
   --secondary-light: var(--srf-secondary-light);
   --secondary-dark: var(--srf-secondary-dark);
-  
+
   /* Cores de status e feedback */
   --success-color: var(--srf-success);
   --success-light: var(--srf-success-light);
@@ -24,7 +24,7 @@
 
   /* Cor primária em RGB (para uso com rgba()) */
   --primary-color-rgb: 79, 70, 229;
-  
+
   /* Neutros e tons de cinza */
   --dark-color: var(--srf-ink);
   --medium-dark: var(--srf-ink-soft);
@@ -35,32 +35,32 @@
   --gray-400: var(--srf-gray-400);
   --gray-500: var(--srf-gray-500);
   --gray-600: var(--srf-gray-600);
-  
+
   /* Cores específicas para áreas de interface */
   --login-gradient: var(--srf-login-gradient);
   --cadastro-gradient: var(--srf-cadastro-gradient);
   --acesso-gradient: var(--srf-acesso-gradient);
   --admin-gradient: var(--srf-admin-gradient);
   --log-gradient: var(--srf-log-gradient);
-  
+
   /* Sombras */
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
   --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
   --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
   --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
-  
+
   /* Efeitos de glassmorphism */
   --glass-background: rgba(255, 255, 255, 0.85);
   --glass-border: rgba(255, 255, 255, 0.18);
   --glass-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.15);
-  
+
   /* Raios de borda */
   --radius-sm: var(--srf-radius-sm);
   --radius-md: var(--srf-radius-md);
   --radius-lg: var(--srf-radius-lg);
   --radius-xl: var(--srf-radius-xl);
   --radius-full: var(--srf-radius-full);
-  
+
   /* Transições */
   --transition-fast: var(--srf-transition-fast);
   --transition-normal: var(--srf-transition-normal);
@@ -263,7 +263,6 @@ h1::after {
 }
 
 .fancy-input:focus {
-  outline: none;
   border-color: var(--primary-light);
   background-color: white;
   box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1);
@@ -392,7 +391,6 @@ h1::after {
   transition: all var(--transition-normal);
   position: relative;
   overflow: hidden;
-  outline: none;
   box-shadow: var(--shadow-md), 0 -1px 0 rgba(255, 255, 255, 0.2) inset;
   text-decoration: none;
   margin: 0.5rem 0;
@@ -876,43 +874,43 @@ tr:hover td {
   .container {
     padding: 1rem 0.5rem;
   }
-  
+
   .form-wrapper {
     padding: 2rem 1.5rem;
     margin: 0 0.5rem;
   }
-  
+
   h1 {
     font-size: 1.5rem;
   }
-  
+
   .logo-icon {
     width: 60px;
     height: 60px;
   }
-  
+
   .fancy-btn {
     padding: 0.85rem 1.25rem;
   }
-  
+
   .camera-preview {
     padding: 1.5rem 1rem;
   }
-  
+
   .camera-icon {
     width: 60px;
     height: 60px;
     margin-bottom: 1rem;
   }
-  
+
   .admin-actions {
     flex-direction: column;
   }
-  
+
   .table-container {
     overflow-x: auto;
   }
-  
+
   table {
     min-width: 500px;
   }
@@ -923,44 +921,44 @@ tr:hover td {
     width: 50px;
     height: 50px;
   }
-  
+
   .logo-icon svg {
     width: 25px;
     height: 25px;
   }
-  
+
   h1 {
     font-size: 1.35rem;
   }
-  
+
   .subtitle {
     font-size: 0.9rem;
   }
-  
+
   .fancy-label {
     font-size: 0.9rem;
   }
-  
+
   .fancy-input {
     padding: 0.75rem 1rem;
     font-size: 0.95rem;
   }
-  
+
   .form-wrapper {
     padding: 1.75rem 1.25rem;
     border-radius: var(--radius-lg);
   }
-  
+
   .camera-icon {
     width: 50px;
     height: 50px;
   }
-  
+
   .camera-icon svg {
     width: 25px;
     height: 25px;
   }
-  
+
   .instruction-item {
     font-size: 0.8rem;
   }

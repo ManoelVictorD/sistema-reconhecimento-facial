@@ -1,5 +1,10 @@
 # Changelog — Sistema de Reconhecimento Facial
 
+## [Não lançado]
+
+### Adicionado
+- Elevações ESP-01–21 aplicadas (2026-12-18): molde universal de especialistas, catálogo de boas práticas por disciplina, release fechada com SBOM/atestação, acessibilidade de teclado e transversal de repositório.
+
 Formato inspirado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 Versões: P0 = fundação (2026-12-05), P1 = este lançamento (2026-12-06).
 

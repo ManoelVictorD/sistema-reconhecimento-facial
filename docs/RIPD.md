@@ -1,0 +1,3 @@
+# RIPD — sistema-reconhecimento-facial (ESP-13)
+
+Dado biométrico é sensível (LGPD art. 11). Finalidade: autenticação biométrica com consentimento específico e destacado, versão do termo registrada (docs/privacidade-lgpd.md). Necessidade: encoding cifrado em repouso, sem foto bruta retida além do cadastro; alternativa por senha/MFA sempre disponível (recusa não bloqueia acesso). Riscos: falso aceite/rejeição (limiar e métricas no MODEL-CARD), vazamento de template (cifra + controle de acesso + log), viés demográfico (eval declarado no model card). Direitos: apagar o cadastro biométrico a qualquer momento pelo painel; retenção só enquanto durar o vínculo. Revisão: a cada mudança de modelo/limiar.

@@ -42,6 +42,9 @@ name: CI
 on:
   push:
   pull_request:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 # Permissões mínimas por job (A23, pente fino final 2026-12-06): o
 # GITHUB_TOKEN de cada job só tem o que o job usa — nada de
@@ -103,10 +106,10 @@ jobs:
           node-version: 24.24.0
           cache: npm
           cache-dependency-path: package-lock.json
-      - name: Instalar dependencias (pip com hashes + npm ci)
+      - name: Instalar dependencias (pip com hashes + npm ci --ignore-scripts)
         run: |
           pip install --require-hashes -r requirements-ci.txt
-          npm ci --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
       # Templates reais renderizados com dados ficticios (LGPD: nenhum
       # dado pessoal/biometrico real no QA).
       - name: Renderizar paginas de QA dos templates
@@ -145,6 +148,8 @@ jobs:
       - name: Instalar o Bandit
         run: pip install --require-hashes -r requirements-ci.txt
       - name: Rodar o Bandit (médio e acima)
+        run: pipx install ruff==0.12.3 && ruff check .
+      - name: bandit
         run: python -m bandit -r . -ll
 
   semgrep:

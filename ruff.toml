@@ -1,0 +1,7 @@
+# Lint Python (ESP-17): regras de erro/higiene que reprovam.
+line-length = 120
+[lint]
+select = ["E9", "F", "B", "S", "UP"]
+ignore = ["S101", "S104"]
+[lint.per-file-ignores]
+"tests/*" = ["S"]
