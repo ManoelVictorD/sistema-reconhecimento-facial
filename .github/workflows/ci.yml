@@ -169,6 +169,10 @@ jobs:
 
   codeql:
     name: CodeQL
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript, python]
     runs-on: ubuntu-latest
     timeout-minutes: 30 # CG-010: todo job tem timeout
     permissions:
@@ -181,7 +185,7 @@ jobs:
       - name: Inicializar o CodeQL
         uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
-          languages: python
+          languages: ${{ matrix.language }}
           # Queries estendidas (camada adicional 2026-12-06): cobre
           # mais padrões que o conjunto padrão, sem remover o Semgrep.
           # O analyze não falha o CI por alerta — os achados vão para
@@ -189,6 +193,8 @@ jobs:
           queries: security-extended
       - name: Analisar
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        with:
+          category: "/language:${{ matrix.language }}"
 
   pip-audit:
     name: pip-audit (dependências Python)
