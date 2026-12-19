@@ -42,7 +42,7 @@ def test_talisman_config_csp(client):
     # por igualdade (não substring): o CodeQL sinaliza ``in`` sobre URL
     # como sanitização incompleta (py/incomplete-url-substring-sanitization).
     assert all(not src.startswith("https://") for src in csp["style-src"])
-    assert csp["font-src"] == "'self'" 
+    assert csp["font-src"] == "'self'"
     assert client.app.talisman_config["force_https"] is False  # dev local
 
 
