@@ -299,7 +299,7 @@ def test_admin_login_correct(client):
 
 
 def test_admin_login_wrong_password(client):
-    login_admin(client, password="errada")
+    resp = login_admin(client, password="errada")
     assert resp.status_code == 200
     assert any("Credenciais inválidas" in m for m in client.flashed_messages())
     assert "jwt_token" not in client.session
@@ -314,7 +314,7 @@ def test_admin_login_wrong_user(client):
 def test_admin_login_lockout_after_5_attempts(client):
     for _ in range(5):
         login_admin(client, password="errada")
-    resp = login_admin(client, password="errada")
+    login_admin(client, password="errada")
     assert any("Muitas tentativas" in m for m in client.flashed_messages())
     # Mesmo a senha certa fica bloqueada durante o lockout.
     login_admin(client)

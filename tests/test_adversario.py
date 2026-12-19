@@ -168,7 +168,7 @@ def test_destino_redirect_seguro_aceita_interno(destino, esperado):
 def test_login_com_next_externo_redireciona_para_o_padrao(client):
     """POST /admin_login?next=https://evil.com com credenciais válidas:
     o redirect tem que ir para o padrão interno, nunca para o evil."""
-    login_admin(client)
+    resposta = login_admin(client)
     assert resposta.status_code == 302
     assert resposta.location == "/listar_usuarios"
 
@@ -342,7 +342,7 @@ def test_acesso_biometrico_revoga_token_admin(client):
 # ---------------------------------------------------------------------------
 def test_forca_bruta_bloqueia_apos_5_falhas(client):
     for _ in range(5):
-        resposta = login_admin(client, password="senha-errada")
+        login_admin(client, password="senha-errada")
         assert _flash_contendo(client, "Credenciais inválidas")
     # A 6ª tentativa — mesmo com a senha CERTA — é bloqueada.
     login_admin(client)
