@@ -1,7 +1,6 @@
 """Funções utilitárias: logs, validação e processamento de imagem."""
 
 import hashlib
-import os
 import uuid
 
 from flask import has_request_context, request

@@ -751,7 +751,6 @@ models.DB_PATH = os.path.join(TEST_DB_DIR, "banco_de_dados.db")
 import app as app_module  # noqa: E402
 import face_recognition  # noqa: E402  (o stub, via sys.modules)
 import routes as routes_module  # noqa: E402
-import utils as utils_module  # noqa: E402
 import werkzeug.security as werkzeug_security  # noqa: E402  (o stub)
 
 

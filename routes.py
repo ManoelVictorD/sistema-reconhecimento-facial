@@ -1,7 +1,6 @@
 """Rotas da aplicação: cadastro, acesso biométrico e painel administrativo."""
 
 import hmac
-import json
 import os
 import secrets
 import time

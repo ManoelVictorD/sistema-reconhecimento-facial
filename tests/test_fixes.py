@@ -28,7 +28,6 @@ from conftest import (
     ProxyFix,
     _FailingSaveFile,
     cadastrar,
-    contar_logs,
     contar_usuarios,
     fotos_vazias,
     listar_logs,
@@ -65,7 +64,7 @@ def test_f1_invalid_image_via_cadastro(client):
 
 
 def test_f1_invalid_image_via_acesso(client):
-    resp = client.post(
+    client.post(
         "/acesso",
         data={"foto": (io.BytesIO(make_invalid_image_bytes()), "foto.jpg")},
     )
@@ -74,7 +73,7 @@ def test_f1_invalid_image_via_acesso(client):
 
 
 def test_f1_success_path_still_deletes_temp(client):
-    resp = cadastrar(client, nome="Maria Silva")
+    cadastrar(client, nome="Maria Silva")
     assert any("cadastrado com sucesso" in m for m in client.flashed_messages())
     assert contar_usuarios() == 1
     assert fotos_vazias()
@@ -93,7 +92,7 @@ def test_f1_acesso_success_deletes_and_authenticates(client):
 
 def test_f1_no_file_selected(client):
     login_admin(client)
-    resp = client.post("/cadastro", data={"nome": "Maria Silva", "consentimento": "aceito"})
+    client.post("/cadastro", data={"nome": "Maria Silva", "consentimento": "aceito"})
     assert any("Nenhuma foto selecionada" in m for m in client.flashed_messages())
     assert contar_usuarios() == 0
     assert fotos_vazias()
@@ -101,7 +100,7 @@ def test_f1_no_file_selected(client):
 
 def test_f1_partial_save_failure_deletes_file(client):
     login_admin(client)
-    resp = client.post(
+    client.post(
         "/cadastro",
         data={"nome": "Maria Silva", "foto": _FailingSaveFile("foto.jpg"),
               "consentimento": "aceito"},
@@ -317,7 +316,7 @@ def test_f7_dashboard_requires_user_session_not_admin_jwt(client):
 # ---------------------------------------------------------------------------
 def test_f8_unknown_user_still_checks_hash_once(client):
     werkzeug_security._calls.clear()
-    resp = login_admin(client, username="inexistente")
+    login_admin(client, username="inexistente")
     assert any("Credenciais inválidas" in m for m in client.flashed_messages())
     assert len(werkzeug_security._calls) == 1
     assert "jwt_token" not in client.session

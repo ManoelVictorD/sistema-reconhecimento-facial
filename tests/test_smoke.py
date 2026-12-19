@@ -211,14 +211,14 @@ def test_cadastro_two_faces(client, monkeypatch):
     import face_recognition
 
     monkeypatch.setattr(face_recognition, "face_count", 2)
-    resp = cadastrar(client)
+    cadastrar(client)
     assert any("Múltiplos rostos" in m for m in client.flashed_messages())
     assert contar_usuarios() == 0
     assert fotos_vazias()
 
 
 def test_cadastro_short_name(client):
-    resp = cadastrar(client, nome="Al")
+    cadastrar(client, nome="Al")
     assert any("Nome inválido" in m for m in client.flashed_messages())
     assert contar_usuarios() == 0
     assert fotos_vazias()  # nada chega a ser salvo
@@ -226,7 +226,7 @@ def test_cadastro_short_name(client):
 
 def test_cadastro_invalid_extension(client):
     login_admin(client)
-    resp = client.post(
+    client.post(
         "/cadastro",
         data={"nome": "Maria Silva", "foto": (io.BytesIO(make_image_bytes()), "foto.exe"),
               "consentimento": "aceito"},
@@ -270,7 +270,7 @@ def test_acesso_no_face(client, monkeypatch):
     import face_recognition
 
     monkeypatch.setattr(face_recognition, "face_count", 0)
-    resp = client.post(
+    client.post(
         "/acesso",
         data={"foto": (io.BytesIO(make_image_bytes()), "foto.png")},
     )
@@ -306,7 +306,7 @@ def test_admin_login_wrong_password(client):
 
 
 def test_admin_login_wrong_user(client):
-    resp = login_admin(client, username="outro")
+    login_admin(client, username="outro")
     assert any("Credenciais inválidas" in m for m in client.flashed_messages())
     assert "jwt_token" not in client.session
 
@@ -317,7 +317,7 @@ def test_admin_login_lockout_after_5_attempts(client):
     resp = login_admin(client, password="errada")
     assert any("Muitas tentativas" in m for m in client.flashed_messages())
     # Mesmo a senha certa fica bloqueada durante o lockout.
-    resp = login_admin(client)
+    login_admin(client)
     assert any("Muitas tentativas" in m for m in client.flashed_messages())
     assert "jwt_token" not in client.session
 
@@ -416,7 +416,7 @@ def test_remover_usuario_success(client):
 
 def test_remover_usuario_nonexistent(client):
     login_admin(client)
-    resp = client.post("/remover_usuario/999")
+    client.post("/remover_usuario/999")
     assert any("não encontrado" in m for m in client.flashed_messages())
     assert contar_usuarios() == 0
     assert any(

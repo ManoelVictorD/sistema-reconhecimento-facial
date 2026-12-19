@@ -222,14 +222,14 @@ def test_upload_nome_hostil_nao_escapa_da_pasta(client, fotos_dir, filename):
                                       "foto.svg", "foto", "foto.png.exe",
                                       "foto.jpg ", "foto.png "])
 def test_upload_extensao_nao_permitida_rejeitada(client, filename):
-    resposta = _cadastrar(client, "Maria Silva", filename=filename)
+    _cadastrar(client, "Maria Silva", filename=filename)
     assert _flash_contendo(client, "Formato não permitido")
     assert contar_usuarios() == 0
 
 
 def test_upload_texto_com_extensao_png_rejeitado(client):
     """Extensão pode ser falsificada: só o conteúdo prova o tipo."""
-    resposta = _cadastrar(
+    _cadastrar(
         client, "Maria Silva",
         imagem=b"isto nao e uma imagem, so texto", filename="foto.png")
     assert _flash_contendo(client, "não é uma imagem válida")
@@ -245,7 +245,7 @@ def test_upload_bomba_de_descompressao_rejeitada(client, largura, altura):
     ABAIXO do padrão do Pillow, então é o limite do app que rejeita)
     e o ``validar_imagem`` converte em erro amigável — nenhum pixel é
     decodificado e nenhum usuário é criado."""
-    resposta = _cadastrar(
+    _cadastrar(
         client, "Maria Silva",
         imagem=_png_com_ihdr_gigante(largura, altura), filename="foto.png")
     assert _flash_contendo(client, "não é uma imagem válida") or \
@@ -255,13 +255,13 @@ def test_upload_bomba_de_descompressao_rejeitada(client, largura, altura):
 
 def test_upload_sem_arquivo_rejeitado(client):
     login_admin(client)
-    resposta = client.post("/cadastro", data={"nome": "Maria Silva", "consentimento": "aceito"})
+    client.post("/cadastro", data={"nome": "Maria Silva", "consentimento": "aceito"})
     assert _flash_contendo(client, "Nenhuma foto selecionada")
     assert contar_usuarios() == 0
 
 
 def test_upload_nome_vazio_rejeitado(client):
-    resposta = _cadastrar(client, "Maria Silva", filename="")
+    _cadastrar(client, "Maria Silva", filename="")
     assert _flash_contendo(client, "Nenhuma foto selecionada")
     assert contar_usuarios() == 0
 
@@ -270,7 +270,7 @@ def test_cadastro_sem_rosto_rejeitado(client, monkeypatch):
     import face_recognition
 
     face_recognition.face_count = 0
-    resposta = _cadastrar(client, "Maria Silva")
+    _cadastrar(client, "Maria Silva")
     assert _flash_contendo(client, "Nenhum rosto detectado")
     assert contar_usuarios() == 0
 
@@ -279,7 +279,7 @@ def test_cadastro_multiplos_rostos_rejeitado(client):
     import face_recognition
 
     face_recognition.face_count = 2
-    resposta = _cadastrar(client, "Maria Silva")
+    _cadastrar(client, "Maria Silva")
     assert _flash_contendo(client, "Múltiplos rostos")
     assert contar_usuarios() == 0
 
@@ -288,9 +288,9 @@ def test_cadastro_multiplos_rostos_rejeitado(client):
 # Cadastro: nome hostil (injeção, XSS, limites)
 # ---------------------------------------------------------------------------
 def test_cadastro_nome_com_injecao_sql_nao_quebra_o_banco(client):
-    resposta = _cadastrar(client, "'; DROP TABLE usuarios; --")
+    _cadastrar(client, "'; DROP TABLE usuarios; --")
     assert contar_usuarios() == 1  # inserido literalmente; tabela intacta
-    resposta2 = _cadastrar(client, "Outro Usuario")
+    _cadastrar(client, "Outro Usuario")
     assert contar_usuarios() == 2
 
 
@@ -298,13 +298,13 @@ def test_cadastro_nome_com_script_e_armazenado_literal(client):
     """O nome vai para o banco como texto. A saída é escapada pelo
     Jinja (autoescape) — o stub não renderiza template, então aqui só
     se prova que nada é executado no backend."""
-    resposta = _cadastrar(client, "<script>alert(1)</script> Maria")
+    _cadastrar(client, "<script>alert(1)</script> Maria")
     assert contar_usuarios() == 1
 
 
 @pytest.mark.parametrize("nome", ["Al", "", "  ", "x" * 101])
 def test_cadastro_nome_fora_do_limite_rejeitado(client, nome):
-    resposta = _cadastrar(client, nome)
+    _cadastrar(client, nome)
     assert _flash_contendo(client, "Nome inválido")
     assert contar_usuarios() == 0
 
@@ -317,7 +317,7 @@ def test_acesso_rosto_desconhecido_negado(client):
 
     _cadastrar(client, "Maria Silva")
     face_recognition.encoding = [0.9] * 128  # longe do cadastrado [0.1]*128
-    resposta = client.post(
+    client.post(
         "/acesso", data={"foto": (io.BytesIO(make_image_bytes()), "foto.png")})
     assert _flash_contendo(client, "Rosto não reconhecido")
     assert "user_id" not in client.session
@@ -345,7 +345,7 @@ def test_forca_bruta_bloqueia_apos_5_falhas(client):
         resposta = login_admin(client, password="senha-errada")
         assert _flash_contendo(client, "Credenciais inválidas")
     # A 6ª tentativa — mesmo com a senha CERTA — é bloqueada.
-    resposta = login_admin(client)
+    login_admin(client)
     assert "Muitas tentativas" in " ".join(client.flashed_messages())
     assert "jwt_token" not in client.session
     registro = routes_module._tentativas_login.get("127.0.0.1")
@@ -364,14 +364,14 @@ def test_login_correto_limpa_as_falhas(client):
 def test_login_usuario_errado_nao_vaza_existencia(client):
     """Usuário errado + senha certa: mesma mensagem genérica, sem
     indicar se o usuário existe."""
-    resposta = login_admin(client, username="outro-usuario")
+    login_admin(client, username="outro-usuario")
     assert _flash_contendo(client, "Credenciais inválidas")
     assert "jwt_token" not in client.session
 
 
 def test_login_sem_hash_configurado_nao_diz_que_a_senha_esta_errada(client, monkeypatch):
     monkeypatch.setenv("ADMIN_PASSWORD_HASH", "")
-    resposta = login_admin(client)
+    login_admin(client)
     assert "não configurado" in " ".join(client.flashed_messages())
 
 
@@ -399,7 +399,7 @@ def _entrar_no_mfa(client):
                                     "12345a", "", " 123456 ", "12 3456"])
 def test_mfa_codigo_fora_do_formato_rejeitado(client, mfa_ativo, codigo):
     _entrar_no_mfa(client)
-    resposta = client.post("/admin_mfa", data={"codigo": codigo})
+    client.post("/admin_mfa", data={"codigo": codigo})
     assert _flash_contendo(client, "Código inválido")
     assert "jwt_token" not in client.session
 
@@ -422,7 +422,7 @@ def test_mfa_codigo_da_janela_anterior_aceito(client, mfa_ativo):
 
     _entrar_no_mfa(client)
     codigo = pyotp.TOTP(mfa_ativo)._code(time.time() - 30)
-    resposta = client.post("/admin_mfa", data={"codigo": codigo})
+    client.post("/admin_mfa", data={"codigo": codigo})
     assert "jwt_token" in client.session
 
 
@@ -431,7 +431,7 @@ def test_mfa_codigo_de_duas_janelas_atras_rejeitado(client, mfa_ativo):
 
     _entrar_no_mfa(client)
     codigo = pyotp.TOTP(mfa_ativo)._code(time.time() - 61)
-    resposta = client.post("/admin_mfa", data={"codigo": codigo})
+    client.post("/admin_mfa", data={"codigo": codigo})
     assert _flash_contendo(client, "Código inválido")
     assert "jwt_token" not in client.session
 

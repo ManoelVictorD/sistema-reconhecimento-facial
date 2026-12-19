@@ -15,7 +15,7 @@ import pytest
 
 import models
 import pyotp
-from conftest import ADMIN_PASSWORD, ADMIN_USERNAME, login_admin
+from conftest import login_admin
 
 
 # ---------------------------------------------------------------------------
@@ -179,7 +179,7 @@ def test_mfa_codigo_antigo_rejeitado(client, monkeypatch):
 
     # Código de 5 minutos atrás (fora da janela de ±1 passo de 30 s).
     codigo_antigo = pyotp.TOTP(segredo)._code(time.time() - 300)
-    resposta = client.post("/admin_mfa", data={"codigo": codigo_antigo})
+    client.post("/admin_mfa", data={"codigo": codigo_antigo})
     assert "Código inválido ou expirado." in client.flashed_messages()
     assert client.session.get("mfa_pendente") is True
 

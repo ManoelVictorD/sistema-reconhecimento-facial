@@ -84,7 +84,7 @@ def main():
                 return 2
             with open(caminho, "w", encoding="utf-8") as fh:
                 fh.write(fonte.replace(original, mutado))
-            resultado = subprocess.run(
+            resultado = subprocess.run(  # noqa: S603 - argv fixo, sem shell
                 [sys.executable, "-m", "pytest", "tests/", "-q",
                  "-p", "no:cacheprovider", "-k", alvo],
                 cwd=copia, capture_output=True, text=True, timeout=600,

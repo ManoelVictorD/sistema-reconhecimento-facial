@@ -44,7 +44,9 @@ def test_nonce_aleatorio_por_registro():
 def test_adulteracao_nao_decifra():
     gravado = models.cifrar_encoding(ENCODING)
     adulterado = gravado[:-4] + ("AAAA" if not gravado.endswith("AAAA") else "BBBB")
-    with pytest.raises(Exception):
+    from cryptography.exceptions import InvalidTag
+
+    with pytest.raises(InvalidTag):
         models.decifrar_encoding(adulterado)
 
 

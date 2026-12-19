@@ -188,7 +188,7 @@ def test_backup_restore_sqlite(tmp_path, monkeypatch):
 
 def test_caos_entrada_invalida_nao_quebra(tmp_path):
     lixo = _salvar(tmp_path, b"nao e imagem" * 100, "lixo.png")
-    with pytest.raises(Exception):
+    with pytest.raises(ValueError):
         utils.validar_imagem(lixo)
     assert utils.distancia_hamming_hex(None, None) == 64
 

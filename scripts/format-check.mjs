@@ -15,7 +15,7 @@ function ler(p) {
   if (pular.has(e.name)) continue;
   const p = join(d, e.name);
   if (e.isDirectory()) andar(p);
-  else if (e.isFile() && /\.(mjs|js|cjs|json|md|html|css|yml|yaml)$/.test(e.name)) {
+  else if (e.isFile() && !/\.min\.(css|js)$/.test(e.name) && /\.(mjs|js|cjs|json|md|html|css|yml|yaml)$/.test(e.name)) {
     const t = ler(p); if (t === null) continue;
     total++;
     if (/[ \t]+\n/.test(t)) { console.error('espaco no fim:', p); erros++; }
