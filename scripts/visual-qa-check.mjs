@@ -17,7 +17,7 @@
 // Falha exit 1; sem navegador exit 2.
 import { execSync } from "node:child_process";
 import { createServer } from "node:http";
-import { existsSync, mkdirSync, readFile, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFile, readdirSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -26,8 +26,9 @@ import { chromium } from "playwright-core";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const arg = (name, fallback) =>
   process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : fallback;
-const outDir = arg("--out", join(tmpdir(), "srf-visual-qa"));
-mkdirSync(outDir, { recursive: true });
+const outArg = arg("--out", null);
+const outDir = outArg ?? mkdtempSync(join(tmpdir(), "srf-visual-qa-"));
+mkdirSync(outDir, { recursive: true, mode: 0o700 });
 
 const MIME = { ".html": "text/html; charset=utf-8", ".css": "text/css",
   ".js": "text/javascript", ".png": "image/png", ".svg": "image/svg+xml" };
@@ -129,7 +130,7 @@ try {
         `overflow=${overflow.px}px fora=${JSON.stringify(overflow.fora)}`);
       const shot = await page.screenshot({ type: "png", fullPage: false });
       const arquivo = join(outDir, `${pagina}-${vp.rotulo}-${vp.width}.png`);
-      writeFileSync(arquivo, shot);
+      writeFileSync(arquivo, shot, { mode: 0o600 });
       checa(`${vp.rotulo}/${pagina}: screenshot nao-branco`, shot.length > 5000,
         `${arquivo} (${shot.length} bytes)`);
       checa(`${vp.rotulo}/${pagina}: console/pageerror silenciosos`,
