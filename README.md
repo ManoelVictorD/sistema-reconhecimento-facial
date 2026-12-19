@@ -18,6 +18,10 @@ logs de acesso.
 > instante), e o MFA do admin é obrigatório fora de desenvolvimento
 > explicitamente sinalizado.
 
+## Captura de tela
+
+![Captura de tela da interface do projeto](tests/visual-baselines/acesso-desktop-1440.png)
+
 ## Funcionalidades
 
 - Cadastro facial com validação de imagem (um único rosto, foto frontal)
