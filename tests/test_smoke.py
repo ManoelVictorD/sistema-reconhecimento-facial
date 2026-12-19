@@ -299,7 +299,7 @@ def test_admin_login_correct(client):
 
 
 def test_admin_login_wrong_password(client):
-    resp = login_admin(client, password="errada")
+    login_admin(client, password="errada")
     assert resp.status_code == 200
     assert any("Credenciais inválidas" in m for m in client.flashed_messages())
     assert "jwt_token" not in client.session

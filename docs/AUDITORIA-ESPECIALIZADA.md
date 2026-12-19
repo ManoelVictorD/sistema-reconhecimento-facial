@@ -72,3 +72,18 @@ por linguagem; workflow `CI` reativado via API (`PUT actions/workflows/<id>/enab
 |---|---|---|
 | AUD-06 back-end/API/segurança | PASSA | Matriz CodeQL cobre `javascript-typescript`, `python` com security-extended e category por linguagem; workflow `CI` reativado via API (`PUT actions/workflows/<id>/enable`) antes do push. |
 | AUD-09 cético | PASSA | Linguagens presentes conferidas pela árvore do repo contra a matriz declarada, sem linguagem fora da análise. |
+
+## Onda H2 — fechamento auditoria 2026-12-19
+
+Causa do CI vermelho no HEAD `d8c2bef`: job Bandit reprovou no passo
+`ruff check` com 2 ocorrencias F841 (variavel atribuida e nao usada em
+`tests/test_adversario.py` e `tests/test_smoke.py`). Correcao:
+atribuicoes removidas mantendo as chamadas e as afirmacoes dos testes;
+nenhum gate enfraquecido e nenhuma supressao.
+
+| Auditor | Veredito | Evidencia |
+|---|---|---|
+| AUD-06 Back-end/seguranca | PASSA | Testes de forca bruta/lockout intactos, so sem variavel morta |
+| AUD-09 Cetico | PASSA | Log do job falhado lido; causa nomeada e corrigida na mesma passada |
+
+AUD PASSA — Onda H2, 2026-12-19.
