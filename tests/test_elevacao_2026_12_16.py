@@ -202,3 +202,13 @@ def test_replay_mesma_foto_recusado_no_acesso(client):
     assert resp.location == "/acesso"
     assert any("mesma foto do cadastro" in m for m in client.flashed_messages())
     assert "user_id" not in client.session
+
+
+def test_regressao_arquivo_temporario_seguro_visual_qa():
+    """CodeQL js/insecure-temporary-file (19/12/2026): criacao exclusiva,
+    diretorio conferido e renomeacao atomica no visual-qa-check."""
+    script = open(os.path.join(ROOT, "scripts", "visual-qa-check.mjs"), encoding="utf-8").read()
+    assert 'flag: "wx"' in script
+    assert "renameSync(temporario, arquivo)" in script
+    assert "isSymbolicLink()" in script
+    assert "writeFileSync(arquivo" not in script

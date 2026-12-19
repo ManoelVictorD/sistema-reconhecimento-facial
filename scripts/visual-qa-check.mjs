@@ -17,7 +17,7 @@
 // Falha exit 1; sem navegador exit 2.
 import { execSync } from "node:child_process";
 import { createServer } from "node:http";
-import { existsSync, mkdirSync, mkdtempSync, readFile, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFile, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,6 +29,17 @@ const arg = (name, fallback) =>
 const outArg = arg("--out", null);
 const outDir = outArg ?? mkdtempSync(join(tmpdir(), "srf-visual-qa-"));
 mkdirSync(outDir, { recursive: true, mode: 0o700 });
+// Diretorio de saida conferido (CodeQL js/insecure-temporary-file,
+// 19/12/2026): sem symlink, dono e o processo atual e sem acesso de
+// grupo/outros. Diretorio plantado por terceiro reprova fechado.
+{
+  const info = lstatSync(outDir);
+  const donoOk = typeof process.getuid !== "function" || info.uid === process.getuid();
+  if (!info.isDirectory() || info.isSymbolicLink() || !donoOk || (info.mode & 0o077) !== 0) {
+    console.error(`ERRO: diretorio de saida inseguro: ${outDir}`);
+    process.exit(2);
+  }
+}
 
 const MIME = { ".html": "text/html; charset=utf-8", ".css": "text/css",
   ".js": "text/javascript", ".png": "image/png", ".svg": "image/svg+xml" };
@@ -130,7 +141,11 @@ try {
         `overflow=${overflow.px}px fora=${JSON.stringify(overflow.fora)}`);
       const shot = await page.screenshot({ type: "png", fullPage: false });
       const arquivo = join(outDir, `${pagina}-${vp.rotulo}-${vp.width}.png`);
-      writeFileSync(arquivo, shot, { mode: 0o600 });
+      // Criacao exclusiva com nome imprevisivel e renomeacao atomica:
+      // symlink plantado no destino nunca e seguido.
+      const temporario = join(outDir, `.tmp-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}.png`);
+      writeFileSync(temporario, shot, { mode: 0o600, flag: "wx" });
+      renameSync(temporario, arquivo);
       checa(`${vp.rotulo}/${pagina}: screenshot nao-branco`, shot.length > 5000,
         `${arquivo} (${shot.length} bytes)`);
       checa(`${vp.rotulo}/${pagina}: console/pageerror silenciosos`,
