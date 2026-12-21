@@ -29,7 +29,7 @@ Identidade visual própria: templates administrativos, baselines acesso/cadastro
 | ESP-14 QA/testes | PASSA | matriz de camadas + antecipatórios A109 | decisão aplicada ao domínio (acesso biométrico facial com LGPD); evidência: suíte + golden/combinatorial/metamórfico |
 | ESP-15 Performance | PASSA | budget medido (ratchet) | decisão aplicada ao domínio (acesso biométrico facial com LGPD); evidência: performance-budget/elevacao no CI |
 | ESP-16 Acessibilidade | PASSA | WCAG 2.1 AA, axe reprova critical/serious | decisão aplicada ao domínio (acesso biométrico facial com LGPD); evidência: axe nos 3 viewports = 0 graves |
-| ESP-17 Código limpo/higiene | PASSA | A107 lint/format/type, sem monolito >800 | decisão aplicada ao domínio (acesso biométrico facial com LGPD); evidência: lint+typecheck no CI |
+| ESP-17 Código limpo/higiene | PASSA | A107 lint/format/type, nenhum CSS próprio acima de 800 linhas | lint (ruff) e typecheck (mypy) no CI; CSS fatiado em 2026-12-21 (ver nota abaixo), teto travado em tests/test_css_monolito.py |
 | ESP-18 Documentação/DX | PASSA | README executável e onboarding | decisão aplicada ao domínio (acesso biométrico facial com LGPD); evidência: README + docs/ |
 | ESP-19 Release/supply chain | PASSA | SBOM, pinning, rollback | decisão aplicada ao domínio (acesso biométrico facial com LGPD); evidência: lockfiles + SBOM/dependency-review |
 | ESP-20 Observabilidade/incidente | PASSA | runbook e uptime | decisão aplicada ao domínio (acesso biométrico facial com LGPD); evidência: INCIDENT-RESPONSE/uptime quando presente |
@@ -41,7 +41,7 @@ Identidade visual própria: templates administrativos, baselines acesso/cadastro
 |---|---|
 | Segurança A1–A106, 9 auditores, quíntupla | contemplado, mantido integral |
 | Design/QA 3 viewports, estados, console zero, axe | inserido agora onde faltava (visual-qa) |
-| A107 código limpo (lint/type/sem monolito) | inserido agora onde faltava |
+| A107 código limpo (lint/type/teto de 800 linhas) | inserido onde faltava; CSS fatiado em 2026-12-21 |
 | A108 matriz de cobertura + cadeia referência→decisão→evidência | inserido agora (este arquivo) |
 | A109 testes antecipatórios (golden/combinatorial/metamórfico) | inserido agora |
 | A110 especialistas ESP-01–21 | inserido agora (este arquivo) |
@@ -102,3 +102,18 @@ Matriz disciplina × repo zerada: A/V = aplicado nesta elevação e/ou verificad
 ### Testes (matriz de camadas)
 
 Camadas aplicáveis executadas no CI do repo (unidade/integração/contrato/e2e/visual/axe/teclado/performance/carga/fuzz/mutação/property-based/segurança SAST/SCA/DAST/secret/frescor conforme superfície); camada sem superfície = N/A justificado na matriz acima. Frente adversarial por IA automatizada no CI onde há superfície de IA/MCP/RAG; sem IA = N/A por superfície inexistente. Nenhum teste pulado; ambiente ausente falha alto.
+
+## Correção ESP-17 (2026-12-21): CSS fatiado, declaração corrigida
+
+A varredura semanal de 2026-12-21 reprovou este repo: o
+`static/css/style.css` tinha 1.054 linhas, acima do teto de 800, e a
+linha ESP-17 acima declarava o contrário. Correção aplicada na mesma
+passada: o CSS foi fatiado em `static/css/style-estrutura.css`
+(579 linhas: base, layout, cabeçalhos, formulários, botões e câmera)
+e `static/css/style-componentes.css` (475 linhas: mensagens, tabelas,
+upload, administração, animações, responsivo e acessibilidade).
+O `style.css` virou a entrada da cascata, com 3 linhas, importando as
+fatias na ordem original. Prova de equivalência: a concatenação das
+duas fatias reproduz o arquivo original byte a byte (diff vazio), o
+budget de performance medido continua verde e
+`tests/test_css_monolito.py` trava o teto e a ordem dos imports.

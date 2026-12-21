@@ -64,7 +64,9 @@ sistema-reconhecimento-facial/
 ├── docs/              # architecture, threat-model, privacidade-lgpd, mfa-admin
 ├── templates/         # Páginas HTML (Jinja2)
 └── static/
-    ├── css/style.css  # Design system
+    ├── css/style.css  # Entrada da cascata (importa as fatias abaixo)
+    ├── css/style-estrutura.css    # Base, layout, formulários, botões, câmera
+    ├── css/style-componentes.css  # Mensagens, tabelas, animações, responsivo
     ├── css/tokens.css # Tokens de design (byte-idêntico ao do meu-portfolio)
     ├── css/pico.min.css # Pico.css v2.1.1 (admin, vendido localmente)
     └── js/script.js   # Interações do frontend

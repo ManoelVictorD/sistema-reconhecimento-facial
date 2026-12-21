@@ -1,0 +1,579 @@
+/* =========================================
+   SISTEMA DE RECONHECIMENTO FACIAL
+   Design System Moderno e Elegante
+   ========================================= */
+
+:root {
+  /* Paleta de cores principal - tons mais sutis e modernos */
+  --primary-color: var(--srf-primary);
+  --primary-light: var(--srf-primary-light);
+  --primary-dark: var(--srf-primary-dark);
+  --secondary-color: var(--srf-secondary);
+  --secondary-light: var(--srf-secondary-light);
+  --secondary-dark: var(--srf-secondary-dark);
+
+  /* Cores de status e feedback */
+  --success-color: var(--srf-success);
+  --success-light: var(--srf-success-light);
+  --success-dark: var(--srf-success-dark);
+  --error-color: var(--srf-error);
+  --error-light: var(--srf-error-light);
+  --error-dark: var(--srf-error-dark);
+  --warning-color: var(--srf-warning);
+  --warning-light: var(--srf-warning-light);
+
+  /* Cor primária em RGB (para uso com rgba()) */
+  --primary-color-rgb: 79, 70, 229;
+
+  /* Neutros e tons de cinza */
+  --dark-color: var(--srf-ink);
+  --medium-dark: var(--srf-ink-soft);
+  --light-color: var(--srf-surface);
+  --gray-100: var(--srf-gray-100);
+  --gray-200: var(--srf-gray-200);
+  --gray-300: var(--srf-gray-300);
+  --gray-400: var(--srf-gray-400);
+  --gray-500: var(--srf-gray-500);
+  --gray-600: var(--srf-gray-600);
+
+  /* Cores específicas para áreas de interface */
+  --login-gradient: var(--srf-login-gradient);
+  --cadastro-gradient: var(--srf-cadastro-gradient);
+  --acesso-gradient: var(--srf-acesso-gradient);
+  --admin-gradient: var(--srf-admin-gradient);
+  --log-gradient: var(--srf-log-gradient);
+
+  /* Sombras */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+
+  /* Efeitos de glassmorphism */
+  --glass-background: rgba(255, 255, 255, 0.85);
+  --glass-border: rgba(255, 255, 255, 0.18);
+  --glass-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.15);
+
+  /* Raios de borda */
+  --radius-sm: var(--srf-radius-sm);
+  --radius-md: var(--srf-radius-md);
+  --radius-lg: var(--srf-radius-lg);
+  --radius-xl: var(--srf-radius-xl);
+  --radius-full: var(--srf-radius-full);
+
+  /* Transições */
+  --transition-fast: var(--srf-transition-fast);
+  --transition-normal: var(--srf-transition-normal);
+  --transition-slow: var(--srf-transition-slow);
+}
+
+/* Resets e estilos base */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  font-size: 16px;
+  height: 100%;
+}
+
+body {
+  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--dark-color);
+  min-height: 100vh;
+  background: linear-gradient(135deg, hsl(214, 32%, 91%), hsl(220, 16%, 96%));
+  background-attachment: fixed;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 2rem 1rem;
+}
+
+/* =========================================
+   LAYOUT E CONTAINERS
+   ========================================= */
+
+.container {
+  width: 100%;
+  max-width: 540px;
+  padding: 0.75rem;
+  margin: 0 auto;
+  position: relative;
+}
+
+.form-wrapper {
+  background: var(--glass-background);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--glass-border);
+  padding: 2.5rem 2rem;
+  box-shadow: var(--shadow-lg);
+  position: relative;
+  overflow: hidden;
+  transition: transform var(--transition-normal), box-shadow var(--transition-normal);
+}
+
+.form-wrapper:hover {
+  transform: translateY(-5px);
+  box-shadow: var(--shadow-xl);
+}
+
+/* Decorative elements */
+.form-wrapper::before {
+  content: "";
+  position: absolute;
+  top: -80%;
+  right: -50%;
+  width: 200%;
+  height: 200%;
+  background: radial-gradient(
+    circle at center,
+    rgba(99, 102, 241, 0.08) 0%,
+    rgba(255, 255, 255, 0) 70%
+  );
+  z-index: -1;
+  animation: pulse 15s infinite alternate ease-in-out;
+}
+
+.form-wrapper::after {
+  content: "";
+  position: absolute;
+  bottom: -50%;
+  left: -30%;
+  width: 90%;
+  height: 90%;
+  background: radial-gradient(
+    circle at center,
+    rgba(16, 185, 129, 0.06) 0%,
+    rgba(255, 255, 255, 0) 70%
+  );
+  z-index: -1;
+  border-radius: 50%;
+  animation: float 20s infinite alternate ease-in-out;
+}
+
+/* =========================================
+   HEADERS E LOGOS
+   ========================================= */
+
+.logo-container {
+  text-align: center;
+  margin-bottom: 2.5rem;
+}
+
+.logo-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 70px;
+  height: 70px;
+  border-radius: var(--radius-full);
+  margin-bottom: 1.25rem;
+  box-shadow: var(--shadow-lg);
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.logo-icon:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: inherit;
+  z-index: 1;
+}
+
+.logo-icon svg {
+  width: 36px;
+  height: 36px;
+  color: white;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.1));
+  position: relative;
+  z-index: 2;
+}
+
+h1 {
+  color: var(--dark-color);
+  font-weight: 700;
+  font-size: 1.75rem;
+  line-height: 1.2;
+  margin-bottom: 0.75rem;
+  position: relative;
+  display: inline-block;
+}
+
+h1::after {
+  content: "";
+  display: block;
+  width: 40%;
+  height: 4px;
+  background: currentColor;
+  opacity: 0.2;
+  margin: 0.5rem auto 0;
+  border-radius: 4px;
+  transition: width var(--transition-normal);
+}
+
+.form-wrapper:hover h1::after {
+  width: 60%;
+}
+
+.subtitle {
+  color: var(--gray-500);
+  font-size: 1rem;
+  font-weight: 500;
+  margin-bottom: 0.75rem;
+}
+
+/* =========================================
+   FORMULÁRIOS E INPUTS
+   ========================================= */
+
+.form-group {
+  margin-bottom: 1.75rem;
+  position: relative;
+}
+
+.fancy-label {
+  display: block;
+  margin-bottom: 0.5rem;
+  font-weight: 600;
+  color: var(--medium-dark);
+  font-size: 0.95rem;
+  transition: color var(--transition-fast);
+}
+
+.fancy-input {
+  width: 100%;
+  padding: 0.9rem 1.25rem;
+  border: 2px solid var(--gray-200);
+  border-radius: var(--radius-lg);
+  font-size: 1rem;
+  transition: all var(--transition-normal);
+  background-color: rgba(255, 255, 255, 0.9);
+  color: var(--dark-color);
+  box-shadow: var(--shadow-sm);
+}
+
+.fancy-input:focus {
+  border-color: var(--primary-light);
+  background-color: white;
+  box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1);
+}
+
+.fancy-input:hover:not(:focus) {
+  border-color: var(--gray-300);
+}
+
+.fancy-input::placeholder {
+  color: var(--gray-600);
+  opacity: 1;
+}
+
+/* Input file personalizado */
+.inputfile {
+  width: 0.1px;
+  height: 0.1px;
+  opacity: 0;
+  overflow: hidden;
+  position: absolute;
+  z-index: -1;
+}
+
+.file-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 1.5rem;
+  background-color: rgba(255, 255, 255, 0.5);
+  border: 2px dashed var(--gray-300);
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+  transition: all var(--transition-normal);
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+
+.file-label:hover {
+  background-color: rgba(255, 255, 255, 0.7);
+  border-color: var(--primary-light);
+  transform: translateY(-2px);
+}
+
+.file-label:active {
+  transform: translateY(0);
+}
+
+.file-label svg {
+  fill: var(--primary-color);
+  transition: all var(--transition-normal);
+  width: 22px;
+  height: 22px;
+}
+
+.file-label:hover svg {
+  fill: var(--primary-dark);
+  transform: scale(1.1);
+}
+
+.file-label span {
+  font-weight: 500;
+  color: var(--medium-dark);
+  transition: color var(--transition-fast);
+}
+
+.file-label:hover span {
+  color: var(--primary-dark);
+}
+
+.file-selected {
+  border-style: solid;
+  border-color: var(--primary-light);
+  background-color: rgba(99, 102, 241, 0.05);
+}
+
+.file-selected svg {
+  fill: var(--primary-color);
+}
+
+.file-selected:after {
+  content: '✓';
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  background: var(--success-color);
+  color: white;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  animation: scaleIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.file-hint {
+  font-size: 0.8rem;
+  color: var(--gray-500);
+  margin-top: 0.5rem;
+  text-align: center;
+}
+
+/* =========================================
+   BOTÕES E AÇÕES
+   ========================================= */
+
+.fancy-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 0.95rem 1.5rem;
+  background: var(--primary-color);
+  color: white;
+  border: none;
+  border-radius: var(--radius-lg);
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-normal);
+  position: relative;
+  overflow: hidden;
+  box-shadow: var(--shadow-md), 0 -1px 0 rgba(255, 255, 255, 0.2) inset;
+  text-decoration: none;
+  margin: 0.5rem 0;
+}
+
+.fancy-btn::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.2),
+    transparent
+  );
+  transition: left 0.7s ease;
+}
+
+.fancy-btn:hover {
+  transform: translateY(-3px);
+  background: var(--primary-dark);
+  box-shadow: var(--shadow-lg), 0 -1px 0 rgba(255, 255, 255, 0.2) inset;
+}
+
+.fancy-btn:hover::before {
+  left: 100%;
+}
+
+.fancy-btn:active {
+  transform: translateY(-1px);
+}
+
+.fancy-btn:focus {
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.3), var(--shadow-md);
+}
+
+.fancy-btn .btn-icon {
+  display: inline-flex;
+}
+
+.fancy-btn .btn-icon svg {
+  width: 18px;
+  height: 18px;
+  transition: transform var(--transition-normal);
+}
+
+.fancy-btn:hover .btn-icon svg {
+  transform: translateX(3px);
+}
+
+/* Estilo para o loader do botão */
+.btn-loader {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  border: 3px solid rgba(255, 255, 255, 0.3);
+  border-top: 3px solid white;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin-right: 0.5rem;
+}
+
+/* Variantes de botões */
+.success-btn {
+  background: var(--success-color);
+}
+
+.success-btn:hover {
+  background: var(--success-dark);
+}
+
+.error-btn {
+  background: var(--error-color);
+}
+
+.error-btn:hover {
+  background: var(--error-light);
+}
+
+.delete-btn {
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-full);
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all var(--transition-normal);
+  color: var(--error-color);
+}
+
+.delete-btn:hover {
+  background: rgba(239, 68, 68, 0.1);
+  color: var(--error-light);
+  transform: scale(1.1);
+}
+
+.delete-btn svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+/* =========================================
+   CAMERA PREVIEW
+   ========================================= */
+
+.camera-preview {
+  background-color: rgba(255, 255, 255, 0.3);
+  border: 2px dashed var(--gray-300);
+  border-radius: var(--radius-lg);
+  padding: 2.5rem 1.5rem;
+  text-align: center;
+  margin-bottom: 1.5rem;
+  transition: all var(--transition-normal);
+  position: relative;
+}
+
+.camera-preview:hover {
+  border-color: var(--secondary-color);
+  background-color: rgba(255, 255, 255, 0.5);
+  transform: translateY(-3px);
+}
+
+.camera-icon {
+  width: 70px;
+  height: 70px;
+  margin: 0 auto 1.5rem;
+  background: linear-gradient(135deg, var(--secondary-light), var(--secondary-dark));
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow-md);
+  position: relative;
+}
+
+.camera-icon:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: inherit;
+}
+
+.camera-icon svg {
+  width: 32px;
+  height: 32px;
+  color: white;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.1));
+}
+
+.camera-preview p {
+  color: var(--medium-dark);
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+
+/* Animação de reconhecimento */
+.recognition-active {
+  position: relative;
+  animation: pulse-recognition 2s infinite;
+}
+
+.recognition-active::after {
+  content: "Analisando imagem...";
+  position: absolute;
+  bottom: -35px;
+  left: 0;
+  width: 100%;
+  text-align: center;
+  font-size: 0.9rem;
+  color: var(--primary-color);
+  font-weight: 600;
+  animation: fadeInOut 1.5s infinite alternate;
+  border-radius: var(--radius-md);
+  padding: 0.5rem;
+  background: rgba(255, 255, 255, 0.7);
+}
+

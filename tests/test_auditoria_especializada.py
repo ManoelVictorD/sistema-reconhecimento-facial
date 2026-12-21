@@ -8,10 +8,9 @@ testes travam a correção no CSS servido.
 import os
 import re
 
-CSS = open(
-    os.path.join(os.path.dirname(__file__), "..", "static", "css", "style.css"),
-    encoding="utf-8",
-).read()
+from css_cascata import ler_css_cascata
+
+CSS = ler_css_cascata()
 TOKENS = open(
     os.path.join(os.path.dirname(__file__), "..", "static", "css", "tokens.css"),
     encoding="utf-8",

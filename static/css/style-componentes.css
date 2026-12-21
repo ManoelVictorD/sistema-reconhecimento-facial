@@ -1,0 +1,475 @@
+/* =========================================
+   MENSAGENS E NOTIFICAÇÕES
+   ========================================= */
+
+.message-container {
+  margin-top: 1.75rem;
+  text-align: center;
+  animation: fadeInUp 0.5s ease;
+}
+
+.message-container p {
+  padding: 1rem 1.5rem;
+  border-radius: var(--radius-lg);
+  font-weight: 500;
+  box-shadow: var(--shadow-md);
+  font-size: 0.95rem;
+  position: relative;
+  overflow: hidden;
+}
+
+.message-container p::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 4px;
+  height: 100%;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+.message-container p.success {
+  background-color: rgba(16, 185, 129, 0.1);
+  color: var(--success-color);
+  border: 1px solid rgba(16, 185, 129, 0.2);
+}
+
+.message-container p.success::before {
+  background-color: var(--success-color);
+}
+
+.message-container p.error {
+  background-color: rgba(239, 68, 68, 0.1);
+  color: var(--error-color);
+  border: 1px solid rgba(239, 68, 68, 0.2);
+}
+
+.message-container p.error::before {
+  background-color: var(--error-color);
+}
+
+.message-container p.warning {
+  background-color: rgba(245, 158, 11, 0.1);
+  color: var(--warning-color);
+  border: 1px solid rgba(245, 158, 11, 0.2);
+}
+
+.message-container p.warning::before {
+  background-color: var(--warning-color);
+}
+
+/* =========================================
+   TABELAS E LISTAGENS
+   ========================================= */
+
+.table-container {
+  margin: 1.5rem 0;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow-md);
+  background: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(8px);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  overflow: hidden;
+}
+
+th {
+  background-color: rgba(var(--primary-color-rgb), 0.1);
+  color: var(--primary-dark);
+  font-weight: 600;
+  padding: 1rem;
+  font-size: 0.9rem;
+  border-bottom: 2px solid rgba(var(--primary-color-rgb), 0.15);
+  position: relative;
+}
+
+td {
+  padding: 0.9rem 1rem;
+  color: var(--medium-dark);
+  border-bottom: 1px solid var(--gray-200);
+  font-size: 0.9rem;
+  transition: background var(--transition-fast);
+}
+
+tr:last-child td {
+  border-bottom: none;
+}
+
+tr:hover td {
+  background-color: rgba(99, 102, 241, 0.04);
+}
+
+.status-badge {
+  display: inline-block;
+  padding: 0.25rem 0.75rem;
+  border-radius: var(--radius-full);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.status-badge.success {
+  background-color: rgba(16, 185, 129, 0.1);
+  color: var(--success-color);
+}
+
+.status-badge.error {
+  background-color: rgba(239, 68, 68, 0.1);
+  color: var(--error-color);
+}
+
+.status-badge.warning {
+  background-color: rgba(245, 158, 11, 0.1);
+  color: var(--warning-color);
+}
+
+/* Paginação */
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin: 1.5rem 0;
+}
+
+.pagination a {
+  flex: 0 0 auto;
+  padding: 0.5rem 1rem;
+  font-size: 0.9rem;
+}
+
+.page-info {
+  color: var(--gray-500);
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+/* =========================================
+   INSTRUÇÕES DE UPLOAD
+   ========================================= */
+
+.upload-instructions {
+  background-color: rgba(255, 255, 255, 0.5);
+  border-radius: var(--radius-lg);
+  padding: 1rem 1.25rem;
+  margin-bottom: 1.25rem;
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--gray-200);
+}
+
+.instruction-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.9rem;
+  color: var(--gray-600);
+}
+
+.instruction-item:last-child {
+  margin-bottom: 0;
+}
+
+.instruction-item svg {
+  width: 18px;
+  height: 18px;
+  color: var(--primary-color);
+  flex-shrink: 0;
+}
+
+/* =========================================
+   AÇÕES ADMINISTRATIVAS
+   ========================================= */
+
+.admin-actions {
+  display: flex;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.admin-actions .fancy-btn {
+  flex: 1;
+}
+
+/* =========================================
+   ANIMAÇÕES
+   ========================================= */
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pulse {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.03);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes float {
+  0% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-20px) rotate(5deg);
+  }
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+}
+
+@keyframes pulse-recognition {
+  0% {
+    border-color: var(--primary-light);
+    box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.4);
+  }
+  70% {
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 10px rgba(99, 102, 241, 0);
+  }
+  100% {
+    border-color: var(--primary-light);
+    box-shadow: 0 0 0 0 rgba(99, 102, 241, 0);
+  }
+}
+
+@keyframes fadeInOut {
+  0% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes scaleIn {
+  from {
+    transform: scale(0);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+/* =========================================
+   RESPONSIVIDADE
+   ========================================= */
+
+@media (max-width: 768px) {
+  .container {
+    padding: 1rem 0.5rem;
+  }
+
+  .form-wrapper {
+    padding: 2rem 1.5rem;
+    margin: 0 0.5rem;
+  }
+
+  h1 {
+    font-size: 1.5rem;
+  }
+
+  .logo-icon {
+    width: 60px;
+    height: 60px;
+  }
+
+  .fancy-btn {
+    padding: 0.85rem 1.25rem;
+  }
+
+  .camera-preview {
+    padding: 1.5rem 1rem;
+  }
+
+  .camera-icon {
+    width: 60px;
+    height: 60px;
+    margin-bottom: 1rem;
+  }
+
+  .admin-actions {
+    flex-direction: column;
+  }
+
+  .table-container {
+    overflow-x: auto;
+  }
+
+  table {
+    min-width: 500px;
+  }
+}
+
+@media (max-width: 480px) {
+  .logo-icon {
+    width: 50px;
+    height: 50px;
+  }
+
+  .logo-icon svg {
+    width: 25px;
+    height: 25px;
+  }
+
+  h1 {
+    font-size: 1.35rem;
+  }
+
+  .subtitle {
+    font-size: 0.9rem;
+  }
+
+  .fancy-label {
+    font-size: 0.9rem;
+  }
+
+  .fancy-input {
+    padding: 0.75rem 1rem;
+    font-size: 0.95rem;
+  }
+
+  .form-wrapper {
+    padding: 1.75rem 1.25rem;
+    border-radius: var(--radius-lg);
+  }
+
+  .camera-icon {
+    width: 50px;
+    height: 50px;
+  }
+
+  .camera-icon svg {
+    width: 25px;
+    height: 25px;
+  }
+
+  .instruction-item {
+    font-size: 0.8rem;
+  }
+}
+
+/* ==========================================================================
+   P1 (2026-12-06): ícones Lucide (SVG inline, stroke) + acessibilidade
+   ========================================================================== */
+
+/* Os ícones Lucide são stroke (fill="none"); sem isto, a regra
+   `.file-label svg` acima (fill: cor primária) preencheria os traços. */
+.file-label svg.lucide {
+  fill: none;
+  stroke: currentColor;
+}
+
+.file-label:hover svg.lucide {
+  fill: none;
+  stroke: var(--primary-dark);
+}
+
+/* Link "Pular para o conteúdo": fora da tela até receber foco. */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: auto;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.skip-link:focus {
+  left: 1rem;
+  top: 1rem;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  z-index: 100;
+  padding: 0.5rem 1rem;
+  background: var(--dark-color);
+  color: #fff;
+  border-radius: var(--radius-md);
+}
+/* ==========================================================================
+   Auditoria especializada 2026-12-17 — contraste sobre o gradiente
+   Causa raiz: os templates pintam .form-wrapper com gradiente colorido,
+   mas título/subtítulo/rótulos mantinham cores pensadas para vidro branco
+   (subtítulo #64748b sobre o azul = 1,09–1,29:1, ilegível na captura).
+   Correção: texto claro sobre gradientes escurecidos (branco >= 4,76:1
+   no tom mais claro de cada um) e painéis internos opacos.
+   ========================================================================== */
+.form-wrapper { color: #fff; }
+.form-wrapper h1,
+.form-wrapper .subtitle,
+.form-wrapper .fancy-label,
+.form-wrapper .file-hint,
+.form-wrapper .page-info { color: #fff; }
+.form-wrapper .camera-preview,
+.form-wrapper .file-label,
+.form-wrapper .upload-instructions { background-color: rgba(255, 255, 255, 0.94); color: var(--medium-dark); }
+.form-wrapper .table-container { background: rgba(255, 255, 255, 0.96); }
+.form-wrapper .message-container p.success { background-color: #ecfdf5; }
+.form-wrapper .message-container p.error { background-color: #fef2f2; }
+.form-wrapper .message-container p.warning { background-color: #fffbeb; }
+.form-wrapper .status-badge.success { background-color: #ecfdf5; }
+.form-wrapper .status-badge.error { background-color: #fef2f2; }
+.form-wrapper .status-badge.warning { background-color: #fffbeb; }
+
+/* Foco visível: o input de arquivo é 0,1px/opaco — sem isto, quem navega
+   por teclado não vê onde está (jornada Tab de 2026-12-17). */
+:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 5px var(--primary-dark); }
+.inputfile:focus-visible + .file-label { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 5px var(--primary-dark); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .form-wrapper:hover, .file-label:hover, .camera-preview:hover, .fancy-btn:hover { transform: none; }
+}
+
+/* Foco visivel (A93/A95) e estado carregando anunciado (17/12) */
+:focus-visible {
+  outline: 3px solid var(--srf-primary-light);
+  outline-offset: 2px;
+  box-shadow: var(--srf-focus-ring);
+}
+.loading-status {
+  display: block;
+  margin-top: var(--srf-space-3);
+  font-family: var(--srf-font-body);
+  font-weight: 600;
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn-loader { animation: none; }
+}

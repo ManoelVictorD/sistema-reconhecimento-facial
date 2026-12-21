@@ -2,6 +2,15 @@
 
 ## [Não lançado]
 
+### Corrigido (ESP-17, 2026-12-21)
+- `static/css/style.css` de 1.054 linhas fatiado em
+  `style-estrutura.css` (579 linhas) e `style-componentes.css`
+  (475 linhas), abaixo do teto de 800. A entrada importa as fatias na
+  ordem original da cascata, com concatenação idêntica ao arquivo
+  anterior, budget de performance verde e teto travado em
+  `tests/test_css_monolito.py`.
+
+
 ### Adicionado
 - Elevações ESP-01–21 aplicadas (2026-12-18): molde universal de especialistas, catálogo de boas práticas por disciplina, release fechada com SBOM/atestação, acessibilidade de teclado e transversal de repositório.
 

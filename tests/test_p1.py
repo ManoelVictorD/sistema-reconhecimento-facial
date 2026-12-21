@@ -288,7 +288,9 @@ def test_tokens_css_identidade_propria_sem_paleta_armadaine():
         assert proibida not in tokens
     assert tokens.count("--srf-") >= 20
     assert "--srf-font-body" in tokens
-    style = _ler_static("css/style.css").decode("utf-8")
+    from css_cascata import ler_css_cascata
+
+    style = ler_css_cascata()
     assert "var(--srf-primary)" in style
     assert "var(--srf-acesso-gradient)" in style
 
@@ -364,7 +366,9 @@ def test_lucide_svg_inline_nos_templates():
 
 
 def test_style_css_tem_regras_lucide_e_skip_link():
-    css = _ler_static("css/style.css").decode("utf-8")
+    from css_cascata import ler_css_cascata
+
+    css = ler_css_cascata()
     assert ".file-label svg.lucide" in css
     assert ".skip-link" in css
     assert ".skip-link:focus" in css
