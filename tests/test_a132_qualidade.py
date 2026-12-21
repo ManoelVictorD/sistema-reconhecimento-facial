@@ -112,7 +112,9 @@ def _buscar_com_retry(url, tentativas=3, timeout=0.12):
         raise ValueError("injecao de falha so contra servidor local do teste")
     for _ in range(tentativas):
         try:
-            with urllib.request.urlopen(url, timeout=timeout) as resposta:  # noqa: S310 # nosec B310 - URL local validada acima
+            # URL local validada acima (guarda http://127.0.0.1:); supressoes
+            # pontuais de bandit/semgrep/ruff somente nesta chamada.
+            with urllib.request.urlopen(url, timeout=timeout) as resposta:  # noqa: S310 # nosec B310 # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
                 return json.loads(resposta.read())
         except Exception as exc:  # timeout, corte e HTTP viram retry limitado
             ultimo = exc
