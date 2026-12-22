@@ -106,6 +106,9 @@ jobs:
           node-version: 24.24.0
           cache: npm
           cache-dependency-path: package-lock.json
+
+      - name: Lint de design (A160, tokens)
+        run: npm run design-lint
       - name: Instalar dependencias (pip com hashes + npm ci --ignore-scripts)
         run: |
           pip install --require-hashes -r requirements-ci.txt
