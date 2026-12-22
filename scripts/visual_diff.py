@@ -18,6 +18,7 @@ job qa-visual, olhar cada imagem e commitar sobre a baseline.
 
 Uso: python scripts/visual_diff.py --captured DIR [--update]
 """
+
 import argparse
 import binascii
 import os
@@ -64,19 +65,13 @@ def _decodificar_png(dados: bytes) -> tuple[int, int, int, bytes]:
         if len(crc) != 4 or struct.unpack(">I", crc)[0] != binascii.crc32(tipo + corpo):
             raise ValueError(f"PNG com CRC inválido no bloco {tipo!r}")
         if tipo == b"IHDR":
-            largura, altura, bits, tipo_cor, compressao, filtro, entrelace = (
-                struct.unpack(">IIBBBBB", corpo)
-            )
+            largura, altura, bits, tipo_cor, compressao, filtro, entrelace = struct.unpack(">IIBBBBB", corpo)
             if bits != 8 or tipo_cor not in _CANAIS_POR_TIPO:
                 raise ValueError(
-                    f"PNG fora do suportado: {bits} bits, tipo de cor {tipo_cor} "
-                    "(esperado RGB/RGBA de 8 bits)"
+                    f"PNG fora do suportado: {bits} bits, tipo de cor {tipo_cor} (esperado RGB/RGBA de 8 bits)"
                 )
             if compressao != 0 or filtro != 0 or entrelace != 0:
-                raise ValueError(
-                    "PNG fora do suportado: compressão, filtro ou "
-                    "entrelaçamento não padrão"
-                )
+                raise ValueError("PNG fora do suportado: compressão, filtro ou entrelaçamento não padrão")
             canais = _CANAIS_POR_TIPO[tipo_cor]
         elif tipo == b"IDAT":
             comprimido += corpo
@@ -92,9 +87,7 @@ def _decodificar_png(dados: bytes) -> tuple[int, int, int, bytes]:
     descompressor = zlib.decompressobj()
     bruto = descompressor.decompress(bytes(comprimido), esperado + 1)
     if len(bruto) != esperado or not descompressor.eof or descompressor.unused_data:
-        raise ValueError(
-            f"PNG com {len(bruto)} bytes de pixels, esperado {esperado}"
-        )
+        raise ValueError(f"PNG com {len(bruto)} bytes de pixels, esperado {esperado}")
     pixels = bytearray(altura * passo)
     anterior = bytearray(passo)
     for linha_indice in range(altura):
@@ -144,10 +137,7 @@ def divergencia(capturado, baseline):
     largura_a, altura_a, canais_a, pixels_a = _decodificar_png(dados_a)
     largura_b, altura_b, canais_b, pixels_b = _decodificar_png(dados_b)
     if (largura_a, altura_a) != (largura_b, altura_b):
-        return None, (
-            f"dimensao {(largura_a, altura_a)} "
-            f"!= baseline {(largura_b, altura_b)}"
-        )
+        return None, (f"dimensao {(largura_a, altura_a)} != baseline {(largura_b, altura_b)}")
     total = largura_a * altura_a
     divergentes = 0
     for indice in range(total):
@@ -157,10 +147,8 @@ def divergencia(capturado, baseline):
         # limiar de antes: qualquer canal acima da tolerancia.
         if (
             abs(pixels_a[base_a] - pixels_b[base_b]) > TOLERANCIA_CANAL
-            or abs(pixels_a[base_a + 1] - pixels_b[base_b + 1])
-            > TOLERANCIA_CANAL
-            or abs(pixels_a[base_a + 2] - pixels_b[base_b + 2])
-            > TOLERANCIA_CANAL
+            or abs(pixels_a[base_a + 1] - pixels_b[base_b + 1]) > TOLERANCIA_CANAL
+            or abs(pixels_a[base_a + 2] - pixels_b[base_b + 2]) > TOLERANCIA_CANAL
         ):
             divergentes += 1
     return divergentes / total, f"{divergentes}/{total} pixels divergentes"
@@ -169,8 +157,7 @@ def divergencia(capturado, baseline):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--captured", required=True)
-    parser.add_argument("--update", action="store_true",
-                        help="copia capturas sobre a baseline (revisao visual antes)")
+    parser.add_argument("--update", action="store_true", help="copia capturas sobre a baseline (revisao visual antes)")
     args = parser.parse_args()
     os.makedirs(BASELINES, exist_ok=True)
     capturas = sorted(f for f in os.listdir(args.captured) if f.endswith(".png"))
@@ -194,7 +181,9 @@ def main():
             continue
         fracao, detalhe = divergencia(capturado, baseline)
         ok = fracao is not None and fracao <= MAX_DIVERGENTE
-        print(f"{'OK  ' if ok else 'FALHA'} {nome}: diff={fracao if fracao is None else round(fracao * 100, 3)}% ({detalhe}) limite={MAX_DIVERGENTE * 100}%")
+        print(
+            f"{'OK  ' if ok else 'FALHA'} {nome}: diff={fracao if fracao is None else round(fracao * 100, 3)}% ({detalhe}) limite={MAX_DIVERGENTE * 100}%"
+        )
         if not ok:
             falhas += 1
     if falhas:

@@ -28,9 +28,7 @@ def _fontes():
 def test_imagemath_nao_e_usado_em_nenhum_arquivo():
     padrao = re.compile(r"\bImageMath\b|from\s+PIL\s+import\s+[^\n]*\bImageMath\b")
     ofensores = [
-        str(c.relative_to(RAIZ))
-        for c in _fontes()
-        if padrao.search(c.read_text(encoding="utf-8", errors="ignore"))
+        str(c.relative_to(RAIZ)) for c in _fontes() if padrao.search(c.read_text(encoding="utf-8", errors="ignore"))
     ]
     assert ofensores == [], f"ImageMath introduzido (CVE-2026-137940): {ofensores}"
 
