@@ -218,15 +218,21 @@ jobs:
       # requirements.txt. O pip-audit (2.x) NÃO tem filtro por
       # severidade (--severity/--fail-on não existem — verificado em
       # 2026-12-06), por isso o portão é qualquer vuln, MAIS estrito
-      # que a baseline (HIGH/CRITICAL). As únicas exceções são as duas
-      # vulns da E1 (docs/THREAT-MODEL.md): setuptools 81.0.0 é pin
+      # que a baseline (HIGH/CRITICAL). As exceções são as duas vulns
+      # da E1 (docs/THREAT-MODEL.md): setuptools 81.0.0 é pin
       # obrigatório (pkg_resources) e as vulns são MEDIUM/LOW,
-      # específicas de macOS/Windows — sem efeito no Linux/Docker.
+      # específicas de macOS/Windows, sem efeito no Linux/Docker; e
+      # o CVE-2026-137940 da E2: Pillow 13.0.0 sem versão corrigida
+      # publicada em 2026-12-22 e código vulnerável inalcançável
+      # (sem ImageMath no app, upload só PNG/JPEG por conteúdo, prova
+      # em tests/test_cve_2026_137940_pillow.py). Ao sair o Pillow
+      # corrigido, subir o pin e remover o ignore na mesma passada.
       - name: Auditar requirements.txt
         run: |
           pip-audit -r requirements.txt --desc \
             --ignore-vuln GHSA-h35f-9h28-mq5c \
-            --ignore-vuln GHSA-xmj3-9gf7-h52w
+            --ignore-vuln GHSA-xmj3-9gf7-h52w \
+            --ignore-vuln CVE-2026-137940
 
   gitleaks:
     name: Gitleaks (varredura de segredos no histórico)

@@ -2,6 +2,13 @@
 
 ## [Não lançado]
 
+### Segurança (2026-12-22)
+- CVE-2026-137940 do Pillow 13.0.0 (sem versão corrigida publicada):
+  exceção E2 registrada em `docs/THREAT-MODEL.md` com prova de
+  código inalcançável, `validar_imagem` passou a conferir o formato
+  real pelo conteúdo (só PNG/JPEG, TIFF renomeado é rejeitado) e o
+  `pip-audit` do CI ignora só este CVE até sair a correção.
+
 ### Corrigido (ESP-17, 2026-12-21)
 - `static/css/style.css` de 1.054 linhas fatiado em
   `style-estrutura.css` (579 linhas) e `style-componentes.css`

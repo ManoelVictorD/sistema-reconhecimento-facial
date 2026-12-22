@@ -28,6 +28,17 @@ setuptools==81.0.0
 # Dockerfile hoje.
 wheel==0.48.0
 numpy==2.5.5
+# Pillow==13.0.0 (2026-12-22): CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9,
+# ImageMath divisao/modulo INT32_MIN por -1, SIGFPE) publicado em
+# 2026-12-22 sem versao corrigida: 13.0.0 e a ultima publicada e a
+# faixa afetada termina nela (last_affected), logo nao ha bump
+# possivel hoje. O vetor nao e alcancavel neste app: nenhum arquivo
+# importa ImageMath e o upload so aceita PNG/JPEG por extensao e por
+# conteudo (validar_imagem confere o formato real), entao TIFF
+# artesanal nao entra. Prova executavel em
+# tests/test_cve_2026_137940_pillow.py e excecao E2 registrada em
+# docs/THREAT-MODEL.md secao 5. Ao sair a versao corrigida, subir o
+# pin e remover o --ignore-vuln do CI na mesma passada.
 Pillow==13.0.0
 PyJWT==2.15.1
 python-decouple==3.8

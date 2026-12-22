@@ -82,6 +82,12 @@ def validar_imagem(caminho: str) -> None:
     """
     try:
         with Image.open(caminho) as img:
+            # Formato real pelo conteudo, nao pela extensao: TIFF (ou
+            # qualquer outro formato) renomeado para .png nao entra.
+            # Fecha a superficie do CVE-2026-137940 do Pillow, cuja
+            # imagem modo "I" vem de TIFF artesanal (excecao E2).
+            if img.format not in {"PNG", "JPEG"}:
+                raise ValueError("Formato de imagem não permitido. Envie PNG ou JPEG.")
             # O tamanho vem do cabeçalho, sem decodificar os pixels.
             if img.size[0] * img.size[1] > MAX_IMAGE_PIXELS:
                 raise ValueError(

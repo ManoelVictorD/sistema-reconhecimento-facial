@@ -137,6 +137,30 @@ com a justificativa registrada aqui.
 - **Prazo máximo:** reavaliar em 2026-12-31 (ou na próxima revisão
   mensal da baseline).
 
+### E2: Pillow 13.0.0 (CVE-2026-137940)
+
+- **Item:** `Pillow==13.0.0`, CVE-2026-137940
+  (GHSA-rr9w-vmjp-9cg9, MODERATE): `ImageMath` com divisão ou
+  módulo de `INT32_MIN` por `-1` dispara exceção de hardware
+  (SIGFPE). Publicado em 2026-12-22.
+- **Motivo:** não existe versão corrigida para subir: em
+  2026-12-22 a 13.0.0 é a última publicada e a faixa afetada
+  termina nela (`last_affected`), sem `fixed`. O `pip-audit` do CI
+  reprova só por este item, então o job ignora explicitamente o
+  CVE-2026-137940 enquanto a exceção vigorar.
+- **Risco aceito:** o código vulnerável é inalcançável neste app.
+  Nenhum arquivo importa `ImageMath` e o upload só aceita PNG/JPEG
+  por extensão e por conteúdo (`validar_imagem` confere o formato
+  real e rejeita TIFF renomeado), então a imagem modo `I` de TIFF
+  artesanal que o CVE exige não entra no sistema. Prova executável
+  em `tests/test_cve_2026_137940_pillow.py`: se `ImageMath` for
+  introduzido ou TIFF for liberado, o teste reprova e esta exceção
+  tem que ser reaberta na mesma passada.
+- **Gatilho de revisita:** publicação de versão do Pillow com a
+  correção. Nesse momento, subir o pin no `requirements.txt` e
+  remover o `--ignore-vuln CVE-2026-137940` do CI na mesma passada.
+- **Prazo máximo:** reavaliar em 2026-12-29.
+
 ## 6. Como este documento é mantido
 
 Toda mudança de segurança (nova rota, novo segredo, nova dependência,

@@ -16,3 +16,11 @@ reason = "E1: setuptools 81.0.0 é pin obrigatório (pkg_resources); vuln MEDIUM
 [[ignored]]
 id = "GHSA-xmj3-9gf7-h52w"
 reason = "E1: setuptools 81.0.0 é pin obrigatório (pkg_resources); vuln LOW, só macOS/Windows. Prazo 2026-12-31."
+
+# E2 (docs/THREAT-MODEL.md secao 5): Pillow 13.0.0 sem versao corrigida
+# em 2026-12-22 e codigo vulneravel inalcancavel (sem ImageMath no app,
+# upload so PNG/JPEG por conteudo). Prazo da excecao: 2026-12-29.
+
+[[ignored]]
+id = "GHSA-rr9w-vmjp-9cg9"
+reason = "E2: Pillow 13.0.0 sem versao corrigida em 2026-12-22; ImageMath nao usado e TIFF rejeitado por conteudo. Prazo 2026-12-29."

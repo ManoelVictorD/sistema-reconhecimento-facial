@@ -33,6 +33,30 @@ def test_imagemath_nao_e_usado_em_nenhum_arquivo():
     assert ofensores == [], f"ImageMath introduzido (CVE-2026-137940): {ofensores}"
 
 
+def test_tiff_renomeado_para_png_e_rejeitado_pelo_conteudo(tmp_path):
+    """A allowlist vale pelo conteudo: TIFF com nome .png nao entra."""
+    import pytest
+    from PIL import Image
+
+    import utils
+
+    caminho = tmp_path / "foto.png"
+    Image.new("I", (4, 4)).save(caminho, format="TIFF")
+    with pytest.raises(ValueError, match="Formato de imagem"):
+        utils.validar_imagem(str(caminho))
+
+
+def test_png_e_jpeg_reais_sao_aceitos(tmp_path):
+    from PIL import Image
+
+    import utils
+
+    for nome, formato in [("foto.png", "PNG"), ("foto.jpg", "JPEG")]:
+        caminho = tmp_path / nome
+        Image.new("RGB", (8, 8), (120, 80, 60)).save(caminho, format=formato)
+        utils.validar_imagem(str(caminho))  # nao levanta
+
+
 def test_upload_nao_aceita_tiff():
     utils = (RAIZ / "utils.py").read_text(encoding="utf-8")
     m = re.search(r"ALLOWED_EXTENSIONS\s*=\s*\{([^}]*)\}", utils)
