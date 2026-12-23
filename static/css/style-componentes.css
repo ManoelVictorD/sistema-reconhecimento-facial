@@ -481,9 +481,9 @@ tr:hover td {
 a{color:LinkText}
 button,input,select,textarea{border:1px solid ButtonText;color:ButtonText;background:Canvas}
 button:disabled,input:disabled{color:GrayText;border-color:GrayText}
-.status-badge,.error,.success,.warning,.file-selected,.recognition-active,.message-container{border:1px solid CanvasText;color:CanvasText;background:Canvas;forced-color-adjust:auto}
+.status-badge,.error,.success,.warning,.file-selected,.recognition-active,.message-container{border:1px solid CanvasText;color:CanvasText;background:Canvas;forced-color-adjust: auto}
 .success{outline:1px solid Highlight}.error{border-style:dashed}
 .warning{border-style:dotted}.delete-btn{border:1px dashed ButtonText}
 [aria-current],[aria-selected="true"],[aria-pressed="true"]{outline:2px solid Highlight}
-svg,canvas{forced-color-adjust:auto}
+svg,canvas{forced-color-adjust: auto}
 }
