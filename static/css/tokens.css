@@ -1,13 +1,5 @@
-/* ==========================================================================
-   Design tokens PROPRIOS do sistema-reconhecimento-facial (A92,
-   auditoria quintupla 17/12/2026). Identidade: indigo/violeta de
-   verificacao biometrica + azul de acesso, sobre superficies claras
-   com cards em gradiente por fluxo (login/cadastro/acesso/admin).
-   Nao usa a paleta da Armadaine nem tokens compartilhados de outro
-   projeto: este arquivo e a fonte unica dos valores abaixo e o
-   style.css consome estas variaveis. Sem fonte externa (A7): pilha
-   do sistema, nenhum vazamento de IP/UA para CDN de fonte.
-   ========================================================================== */
+/* Tokens proprios (A92): identidade indigo/violeta biometrica,
+   fonte unica dos valores, pilha do sistema sem fonte externa. */
 
 :root {
   /* Cor primaria e acentos por fluxo */

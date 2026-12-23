@@ -117,3 +117,5 @@ fatias na ordem original. Prova de equivalência: a concatenação das
 duas fatias reproduz o arquivo original byte a byte (diff vazio), o
 budget de performance medido continua verde e
 `tests/test_css_monolito.py` trava o teto e a ordem dos imports.
+
+Operacao: procedimento em [RUNBOOK.md](RUNBOOK.md) (ESP-20, 2026-12-23).
