@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Integridade de links da vitrine (baseline A174).
 
 Valida, sem dependência externa e sem custo, os links e imagens de
@@ -28,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import html as html_mod
+import http.client
 import os
 import re
 import sys
@@ -55,11 +55,11 @@ IGNORAR_DIRETORIOS = {
 }
 EXTENSOES = {".md", ".markdown", ".html", ".htm"}
 RE_MD_LINK = re.compile(r"!?\[[^\]]*\]\(\s*(<[^>]+>|[^\s)]+)(?:\s+\"[^\"]*\")?\s*\)")
-RE_MD_REF = re.compile(r"^\s{0,3}\[[^\]]+\]:\s*(<[^>]+>|\S+)", re.M)
-RE_HTML = re.compile(r"""(?:href|src)\s*=\s*["']([^"']+)["']""", re.I)
-RE_TITULO = re.compile(r"^#{1,6}\s+(.+?)\s*#*\s*$", re.M)
-RE_ID = re.compile(r"""(?:id|name)\s*=\s*["']([^"']+)["']""", re.I)
-RE_CODIGO = re.compile(r"```.*?```|~~~.*?~~~|`[^`\n]*`", re.S)
+RE_MD_REF = re.compile(r"^\s{0,3}\[[^\]]+\]:\s*(<[^>]+>|\S+)", re.MULTILINE)
+RE_HTML = re.compile(r"""(?:href|src)\s*=\s*["']([^"']+)["']""", re.IGNORECASE)
+RE_TITULO = re.compile(r"^#{1,6}\s+(.+?)\s*#*\s*$", re.MULTILINE)
+RE_ID = re.compile(r"""(?:id|name)\s*=\s*["']([^"']+)["']""", re.IGNORECASE)
+RE_CODIGO = re.compile(r"```.*?```|~~~.*?~~~|`[^`\n]*`", re.DOTALL)
 RE_URL_SOLTA = re.compile(r"https?://[^\s)\]<>\"'`]+")
 
 
@@ -133,23 +133,15 @@ def ids_renderizados(raiz: Path, cache: dict) -> set:
                 ".mjs",
             ):
                 try:
-                    texto = (Path(dirpath) / nome).read_text(
-                        encoding="utf-8", errors="ignore"
-                    )
+                    texto = (Path(dirpath) / nome).read_text(encoding="utf-8", errors="ignore")
                 except OSError:
                     continue
                 achados |= {a.lower() for a in RE_ID.findall(texto)}
-                achados |= {
-                    a.lower()
-                    for a in re.findall(r"""\bid\s*:\s*["']([^"']+)["']""", texto)
-                }
+                achados |= {a.lower() for a in re.findall(r"""\bid\s*:\s*["']([^"']+)["']""", texto)}
                 # Rotas por hash (location.hash): #verificar é tela,
                 # não âncora; o nome comparado à rota é o destino.
                 achados |= {
-                    a.lower()
-                    for a in re.findall(
-                        r"""\b(?:rota|route|hash)\s*===?\s*["']#?([\w/-]+)["']""", texto
-                    )
+                    a.lower() for a in re.findall(r"""\b(?:rota|route|hash)\s*===?\s*["']#?([\w/-]+)["']""", texto)
                 }
     cache["ids"] = achados
     return achados
@@ -192,9 +184,7 @@ def conferir_externo(url: str, timeout: float, tentativas: int):
     """
     ultimo = "sem resposta"
     partes_iniciais = urllib.parse.urlsplit(url)
-    if partes_iniciais.scheme not in ("http", "https") or _host_privado(
-        partes_iniciais.hostname or ""
-    ):
+    if partes_iniciais.scheme not in ("http", "https") or _host_privado(partes_iniciais.hostname or ""):
         return "aviso", "fora da allowlist http/https pública (guarda SSRF)"
     partes_url = urllib.parse.urlsplit(url)
     url = urllib.parse.urlunsplit(
@@ -208,7 +198,7 @@ def conferir_externo(url: str, timeout: float, tentativas: int):
     )
     for numero in range(1, tentativas + 1):
         for metodo in ("HEAD", "GET"):
-            pedido = urllib.request.Request(  # noqa: S310 esquema http/https validado na extração
+            pedido = urllib.request.Request(  # noqa: S310
                 url,
                 method=metodo,
                 headers={
@@ -219,8 +209,8 @@ def conferir_externo(url: str, timeout: float, tentativas: int):
                 else {"User-Agent": "check-links/1.0 (integridade de links)"},
             )
             try:
-                # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
-                with urllib.request.urlopen(pedido, timeout=timeout) as resp:  # noqa: S310 allowlist e guarda SSRF acima
+                # nosemgrep: dynamic-urllib-use-detected (allowlist acima)
+                with urllib.request.urlopen(pedido, timeout=timeout) as resp:  # noqa: S310
                     return "ok", f"HTTP {resp.status} na tentativa {numero}"
             except urllib.error.HTTPError as erro:
                 ultimo = f"HTTP {erro.code} na tentativa {numero}"
@@ -231,7 +221,7 @@ def conferir_externo(url: str, timeout: float, tentativas: int):
                 if erro.code in (401, 403, 405, 429) and metodo == "HEAD":
                     continue
                 break
-            except Exception as erro:  # rede, TLS, codificação: aviso honesto
+            except (OSError, ValueError, http.client.HTTPException) as erro:
                 ultimo = f"{type(erro).__name__}: {erro} na tentativa {numero}"
                 break
         if numero < tentativas:
@@ -255,29 +245,21 @@ def conferir(raiz: Path, offline: bool, timeout: float, tentativas: int):
                 # Marcador substituído pelo build ou pelo motor de
                 # template: não é destino de arquivo da vitrine.
                 ignorados += 1
-                avisos.append(
-                    f"{relativo}: marcador de template reconhecido: {link[:60]}"
-                )
+                avisos.append(f"{relativo}: marcador de template reconhecido: {link[:60]}")
                 continue
             if re.match(r"^/(api|v\d+)(/|$)", link):
                 # Rota servida pelo backend em execução, não arquivo.
                 ignorados += 1
-                avisos.append(
-                    f"{relativo}: rota de API em execução reconhecida: {link}"
-                )
+                avisos.append(f"{relativo}: rota de API em execução reconhecida: {link}")
                 continue
             partes = urllib.parse.urlsplit(link)
             if partes.scheme in ("http", "https"):
                 externos += 1
                 if "canarytokens" in partes.netloc:
                     ignorados += 1
-                    avisos.append(
-                        f"{relativo}: canário reconhecido e nunca acessado: {link}"
-                    )
+                    avisos.append(f"{relativo}: canário reconhecido e nunca acessado: {link}")
                     continue
-                if (partes.hostname or "").startswith(
-                    ("sua-empresa.", "seu-", "sua-", "exemplo.")
-                ):
+                if (partes.hostname or "").startswith(("sua-empresa.", "seu-", "sua-", "exemplo.")):
                     # Exemplo de documentação (sua-empresa...): não é
                     # destino real da vitrine.
                     ignorados += 1
@@ -308,9 +290,7 @@ def conferir(raiz: Path, offline: bool, timeout: float, tentativas: int):
             internos += 1
             if partes.fragment.startswith("/") and not partes.path:
                 ignorados += 1
-                avisos.append(
-                    f"{relativo}: rota interna da aplicação reconhecida: {link}"
-                )
+                avisos.append(f"{relativo}: rota interna da aplicação reconhecida: {link}")
                 continue
             caminho_bruto = urllib.parse.unquote(partes.path)
             if not caminho_bruto:
@@ -350,15 +330,11 @@ def conferir(raiz: Path, offline: bool, timeout: float, tentativas: int):
                 else:
                     erros.append(f"{relativo}: destino interno inexistente: {link}")
                     continue
-            if (
-                partes.fragment
-                and destino_resolvido.is_file()
-                and destino_resolvido.suffix.lower() in EXTENSOES
-            ):
+            if partes.fragment and destino_resolvido.is_file() and destino_resolvido.suffix.lower() in EXTENSOES:
                 ancora = urllib.parse.unquote(partes.fragment).lower()
-                if ancora not in ancoras_de(
-                    destino_resolvido, cache_ancoras
-                ) and ancora not in ids_renderizados(raiz, cache_ancoras):
+                if ancora not in ancoras_de(destino_resolvido, cache_ancoras) and ancora not in ids_renderizados(
+                    raiz, cache_ancoras
+                ):
                     erros.append(f"{relativo}: âncora inexistente: {link}")
     return erros, avisos, (total, internos, externos, ignorados)
 
@@ -367,9 +343,7 @@ def auto_teste() -> int:
     with tempfile.TemporaryDirectory(prefix="check-links-fixture-") as tmp:
         raiz = Path(tmp)
         (raiz / "docs").mkdir()
-        (raiz / "docs" / "guia.md").write_text(
-            "# Guia de uso\n\n## Instalação rápida\n\nTexto.\n", encoding="utf-8"
-        )
+        (raiz / "docs" / "guia.md").write_text("# Guia de uso\n\n## Instalação rápida\n\nTexto.\n", encoding="utf-8")
         (raiz / "README.md").write_text(
             "# Fixture\n\n"
             "[guia íntegro](docs/guia.md#instalacao-rapida)\n\n"
@@ -388,19 +362,14 @@ def auto_teste() -> int:
             if faltou:
                 print("  não detectado: " + ", ".join(faltou))
             return 1
-        print(
-            "AUTO-TESTE APROVADO: link quebrado, âncora quebrada e "
-            "imagem ausente reprovados; link íntegro aprovado."
-        )
+        print("AUTO-TESTE APROVADO: link quebrado, âncora quebrada e imagem ausente reprovados; link íntegro aprovado.")
         return 0
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Integridade de links (A174).")
     parser.add_argument("--root", default=".", help="raiz do repositório")
-    parser.add_argument(
-        "--offline", action="store_true", help="confere só destinos internos e âncoras"
-    )
+    parser.add_argument("--offline", action="store_true", help="confere só destinos internos e âncoras")
     parser.add_argument("--timeout", type=float, default=10.0)
     parser.add_argument(
         "--retries",
@@ -435,9 +404,7 @@ def main() -> int:
     if erros:
         print("REPROVADO: corrija o link morto na mesma passada.")
         return 1
-    print(
-        "APROVADO: nenhum link interno morto e nenhum externo definitivamente ausente."
-    )
+    print("APROVADO: nenhum link interno morto e nenhum externo definitivamente ausente.")
     return 0
 
 
